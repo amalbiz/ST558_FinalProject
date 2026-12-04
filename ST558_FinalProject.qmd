@@ -162,3 +162,77 @@ My primary metric is **root mean squared error (RMSE)**:
 RMSE is measured in dollars, with lower values indicating better predictions. Squaring errors gives larger mistakes more influence, which is useful when large errors on highly profitable or loss-making lines matter. It also makes the score sensitive to extreme observations.
 
 I also report **mean absolute error (MAE)**, the average absolute prediction error in dollars. MAE provides additional context because it gives less weight to unusually large errors. RMSE is the selection criterion; MAE is a secondary descriptive metric. But one thing to note is that during ties between model performance metrics, we always go with the lowest RMSE.
+
+```{r}
+regression_metrics <- metric_set(rmse, mae)
+
+# Both engines can use factor predictors directly, so dummy variables and
+# normalization are unnecessary. A workflow keeps preprocessing and fitting together.
+profit_recipe <- recipe(
+  profit ~ sales + quantity + discount + category + segment + region,
+  data = train_data
+)
+```
+
+# Regression tree
+
+A regression tree repeatedly divides the data into smaller groups using predictor-based rules. For example, a split might separate order lines with a discount below a threshold from those above it. The algorithm searches for splits that reduce the sum of squared errors within the resulting groups. A terminal node, or leaf, predicts the mean training profit among the observations in that leaf.
+
+Trees can capture nonlinear relationships and interactions without specifying them in advance. They are relatively easy to explain, but a deep tree can fit noise, and small changes in the training data can produce a different tree. A shallow tree may instead miss important patterns.
+
+I tuned `cost_complexity`, the penalty used to discourage unnecessary splits, and `tree_depth`, the maximum depth. A larger complexity penalty generally favors a simpler tree. I hold `min_n`, the minimum number of observations required to attempt a split, at 10. My grid contains 20 combinations, evaluated with five-fold cross-validation.
+
+```{r}
+# Define a tunable regression tree using the rpart engine.
+tree_spec <- decision_tree(
+  cost_complexity = tune(),
+  tree_depth = tune(),
+  min_n = 10
+) |>
+  set_engine("rpart") |>
+  set_mode("regression")
+
+tree_workflow <- workflow() |>
+  add_recipe(profit_recipe) |>
+  add_model(tree_spec)
+
+# Explicit grid: five complexity values crossed with four tree depths.
+tree_grid <- tidyr::crossing(
+  cost_complexity = c(0, 0.0001, 0.001, 0.01, 0.1),
+  tree_depth = c(3L, 5L, 8L, 12L)
+)
+
+set.seed(122)
+tree_results <- tune_grid(
+  tree_workflow,
+  resamples = folds,
+  grid = tree_grid,
+  metrics = regression_metrics,
+  control = control_grid(verbose = TRUE)
+)
+
+show_best(tree_results, metric = "rmse", n = 5) |>
+  knitr::kable(digits = 3, caption = "Five best regression tree configurations")
+
+best_tree <- select_best(tree_results, metric = "rmse")
+knitr::kable(best_tree, caption = "Selected tree tuning parameters")
+
+final_tree_workflow <- finalize_workflow(tree_workflow, best_tree)
+```
+
+So, our best tree was `pre0_mod03_post0` which has a tree depth of `8`, a mean of `184.258`, and a standard error of `17.229`.
+
+```{r}
+collect_metrics(tree_results) |>
+  filter(.metric == "rmse") |>
+  ggplot(aes(x = factor(cost_complexity), y = mean,
+             color = factor(tree_depth), group = factor(tree_depth))) +
+  geom_line() +
+  geom_point() +
+  labs(title = "Regression tree cross-validation performance",
+       x = "Complexity penalty", y = "Mean cross-validation RMSE (USD)",
+       color = "Maximum depth")
+```
+
+The selected tree, `pre0_mod03_post0`, has an extremely small complexity penalty and a maximum depth of `8`. It has the lowest mean validation RMSE among the configurations tested.
+
