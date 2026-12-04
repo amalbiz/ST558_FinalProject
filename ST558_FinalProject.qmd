@@ -11,7 +11,7 @@ This project uses the US Superstore Data from [this Kaggle page](https://www.kag
 
 Each row represents an order line, which can contain multiple units. An order can contain multiple lines, so rows are not unique orders or customers. Profit and sales are measured in US dollars, and negative profit represents a loss.
 
-My research question is: **How well can sales, quantity, discount, category, segment, and region predict profit per order line?** This is a regression problem because profit is numeric. Sales and discount must already be known at prediction time. And I wanted to note that this model is not a forecast of future sales.
+My research question is: **How well can sales, quantity, discount, category, segment, and region predict profit per order line?** This is a regression problem because profit is numeric. Sales and discount must already be known at prediction time.
 
 I compared a regression tree with a random forest using the same predictors and re sampling folds. After tuning each model, I compared their test performance and refitted the selected model on the full data set for use in a prediction API.
 
@@ -33,7 +33,7 @@ theme_set(theme_minimal(base_size = 12))
 
 # Import and preprocessing
 
-The import and cleaning steps below are reused from Project 2. Column names are standardized, dates are converted to Date objects, and postal codes are stored as five-character strings. Dates and postal codes are retained in the cleaned dataset but are not predictors in this analysis.
+The import and cleaning steps below are reused from Project 2. Column names are standardized, dates are converted to Date objects, and postal codes are stored as five-character strings. Dates and postal codes are retained in the cleaned data set but are not predictors in this analysis.
 
 Reading data set and doing some pre-processing...
 
