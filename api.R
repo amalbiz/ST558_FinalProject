@@ -1,4 +1,3 @@
-install.packages("plumber")
 library(plumber)
 library(tidymodels)
 library(ranger)
