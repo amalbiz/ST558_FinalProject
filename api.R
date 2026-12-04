@@ -122,6 +122,6 @@ function(
 
 # Run API first..
 # Three example prediction calls (change port if needed):
-# 1. http://127.0.0.1:20526/info
-# 2. http://127.0.0.1:20526/pred?sales=500&quantity=2&discount=0.10&category=Technology&segment=Consumer&region=West
-# 3. http://127.0.0.1:20526/pred?sales=200&quantity=3&discount=0.40&category=Office%20Supplies&segment=Corporate&region=East
+# 1. http://127.0.0.1:17356/info
+# 2. http://127.0.0.1:17356/pred?sales=500&quantity=2&discount=0.10&category=Technology&segment=Consumer&region=West
+# 3. http://127.0.0.1:17356/pred?sales=200&quantity=3&discount=0.40&category=Office%20Supplies&segment=Corporate&region=East

@@ -37,3 +37,8 @@ EXPOSE 8000
 
 # Start the API in a clean R session.
 ENTRYPOINT ["R", "--vanilla", "-e", "pr <- plumber::plumb('/app/api.R'); pr$run(host='0.0.0.0', port=8000)"]
+
+# Examples:
+# http://127.0.0.1:8000/info
+# http://127.0.0.1:8000/pred
+# http://127.0.0.1:8000/pred?sales=500&quantity=2&discount=0.10&category=Technology&segment=Consumer&region=West
