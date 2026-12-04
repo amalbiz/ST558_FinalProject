@@ -145,26 +145,2287 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<section id="quarto" class="level2">
-<h2 class="anchored" data-anchor-id="quarto">Quarto</h2>
-<p>Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <a href="https://quarto.org" class="uri">https://quarto.org</a>.</p>
+<section id="project-introduction" class="level1">
+<h1>Project introduction</h1>
+<p>This project uses the US Superstore Data from <a href="https://www.kaggle.com/datasets/juhi1994/superstore">this Kaggle page</a>. In Project 2, I explored how sales, profits, and discounts vary across product categories, customer segments, and regions. This project extends that analysis by comparing models that predict profit per order line.</p>
+<p>Each row represents an order line, which can contain multiple units. An order can contain multiple lines, so rows are not unique orders or customers. Profit and sales are measured in US dollars, and negative profit represents a loss.</p>
+<p>My research question is: <strong>How well can sales, quantity, discount, category, segment, and region predict profit per order line?</strong> This is a regression problem because profit is numeric. Sales and discount must already be known at prediction time. And I wanted to note that this model is not a forecast of future sales.</p>
+<p>I compared a regression tree with a random forest using the same predictors and re sampling folds. After tuning each model, I compared their test performance and refitted the selected model on the full data set for use in a prediction API.</p>
 </section>
-<section id="running-code" class="level2">
-<h2 class="anchored" data-anchor-id="running-code">Running Code</h2>
-<p>When you click the <strong>Render</strong> button a document will be generated that includes both content and the output of embedded code. You can embed code like this:</p>
+<section id="setup" class="level1">
+<h1>Setup</h1>
+<p>These are the packages I will need.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dv">1</span> <span class="sc">+</span> <span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] 2</code></pre>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'tidyverse' was built under R version 4.5.3</code></pre>
 </div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'ggplot2' was built under R version 4.5.3</code></pre>
 </div>
-<p>You can add options to executable code like this</p>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'tibble' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'tidyr' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'readr' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'purrr' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'dplyr' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'stringr' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'forcats' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'lubridate' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
+✔ dplyr     1.2.1     ✔ readr     2.2.0
+✔ forcats   1.0.1     ✔ stringr   1.6.0
+✔ ggplot2   4.0.3     ✔ tibble    3.3.1
+✔ lubridate 1.9.5     ✔ tidyr     1.3.2
+✔ purrr     1.2.2     
+── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
+✖ dplyr::filter() masks stats::filter()
+✖ dplyr::lag()    masks stats::lag()
+ℹ Use the conflicted package (&lt;http://conflicted.r-lib.org/&gt;) to force all conflicts to become errors</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readxl)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'readxl' was built under R version 4.5.3</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(janitor)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'janitor' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>
+Attaching package: 'janitor'
+
+The following objects are masked from 'package:stats':
+
+    chisq.test, fisher.test</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidymodels)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'tidymodels' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>── Attaching packages ────────────────────────────────────── tidymodels 1.5.0 ──
+✔ broom        1.0.13     ✔ rsample      1.3.2 
+✔ dials        1.4.5      ✔ tailor       0.1.0 
+✔ infer        1.1.0      ✔ tune         2.1.0 
+✔ modeldata    1.6.0      ✔ workflows    1.3.0 
+✔ parsnip      1.6.1      ✔ workflowsets 1.1.1 
+✔ recipes      1.4.0      ✔ yardstick    1.4.0 </code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'broom' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'scales' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'infer' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'modeldata' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'parsnip' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'recipes' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'rsample' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'tailor' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'tune' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'workflows' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'workflowsets' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'yardstick' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>── Conflicts ───────────────────────────────────────── tidymodels_conflicts() ──
+✖ scales::discard() masks purrr::discard()
+✖ dplyr::filter()   masks stats::filter()
+✖ recipes::fixed()  masks stringr::fixed()
+✖ dplyr::lag()      masks stats::lag()
+✖ yardstick::spec() masks readr::spec()
+✖ recipes::step()   masks stats::step()</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rpart)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'rpart' was built under R version 4.5.3</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>
+Attaching package: 'rpart'
+
+The following object is masked from 'package:dials':
+
+    prune</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ranger)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'ranger' was built under R version 4.5.3</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tidymodels_prefer</span>()</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="fu">theme_set</span>(<span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">12</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="import-and-preprocessing" class="level1">
+<h1>Import and preprocessing</h1>
+<p>The import and cleaning steps below are reused from Project 2. Column names are standardized, dates are converted to Date objects, and postal codes are stored as five-character strings. Dates and postal codes are retained in the cleaned dataset but are not predictors in this analysis.</p>
+<p>Reading data set and doing some pre-processing…</p>
 <div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>data_path <span class="ot">&lt;-</span> <span class="st">"US Superstore data.xls"</span></span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>superstore <span class="ot">&lt;-</span> <span class="fu">read_excel</span>(data_path, <span class="at">sheet =</span> <span class="st">"Orders"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">clean_names</span>() <span class="sc">|&gt;</span></span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">order_date =</span> <span class="fu">as.Date</span>(order_date),</span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">ship_date =</span> <span class="fu">as.Date</span>(ship_date),</span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">postal_code =</span> stringr<span class="sc">::</span><span class="fu">str_pad</span>(<span class="fu">as.character</span>(postal_code), <span class="dv">5</span>, <span class="at">pad =</span> <span class="st">"0"</span>)</span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>  )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L2236 / R2236C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L5276 / R5276C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L8800 / R8800C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9148 / R9148C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9149 / R9149C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9150 / R9150C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9388 / R9388C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9389 / R9389C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9390 / R9390C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9391 / R9391C12: '05408'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: Coercing text to numeric in L9743 / R9743C12: '05408'</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Here, I can see the structure of the data set.</span></span>
+<span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(superstore)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] 4</code></pre>
+<pre><code>Rows: 9,994
+Columns: 21
+$ row_id        &lt;dbl&gt; 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1…
+$ order_id      &lt;chr&gt; "CA-2016-152156", "CA-2016-152156", "CA-2016-138688", "U…
+$ order_date    &lt;date&gt; 2016-11-08, 2016-11-08, 2016-06-12, 2015-10-11, 2015-10…
+$ ship_date     &lt;date&gt; 2016-11-11, 2016-11-11, 2016-06-16, 2015-10-18, 2015-10…
+$ ship_mode     &lt;chr&gt; "Second Class", "Second Class", "Second Class", "Standar…
+$ customer_id   &lt;chr&gt; "CG-12520", "CG-12520", "DV-13045", "SO-20335", "SO-2033…
+$ customer_name &lt;chr&gt; "Claire Gute", "Claire Gute", "Darrin Van Huff", "Sean O…
+$ segment       &lt;chr&gt; "Consumer", "Consumer", "Corporate", "Consumer", "Consum…
+$ country       &lt;chr&gt; "United States", "United States", "United States", "Unit…
+$ city          &lt;chr&gt; "Henderson", "Henderson", "Los Angeles", "Fort Lauderdal…
+$ state         &lt;chr&gt; "Kentucky", "Kentucky", "California", "Florida", "Florid…
+$ postal_code   &lt;chr&gt; "42420", "42420", "90036", "33311", "33311", "90032", "9…
+$ region        &lt;chr&gt; "South", "South", "West", "South", "South", "West", "Wes…
+$ product_id    &lt;chr&gt; "FUR-BO-10001798", "FUR-CH-10000454", "OFF-LA-10000240",…
+$ category      &lt;chr&gt; "Furniture", "Furniture", "Office Supplies", "Furniture"…
+$ sub_category  &lt;chr&gt; "Bookcases", "Chairs", "Labels", "Tables", "Storage", "F…
+$ product_name  &lt;chr&gt; "Bush Somerset Collection Bookcase", "Hon Deluxe Fabric …
+$ sales         &lt;dbl&gt; 261.9600, 731.9400, 14.6200, 957.5775, 22.3680, 48.8600,…
+$ quantity      &lt;dbl&gt; 2, 3, 2, 5, 2, 7, 4, 6, 3, 5, 9, 4, 3, 3, 5, 3, 6, 2, 2,…
+$ discount      &lt;dbl&gt; 0.00, 0.00, 0.00, 0.45, 0.20, 0.00, 0.00, 0.20, 0.20, 0.…
+$ profit        &lt;dbl&gt; 41.9136, 219.5820, 6.8714, -383.0310, 2.5164, 14.1694, 1…</code></pre>
 </div>
 </div>
-<p>The <code>echo: false</code> option disables the printing of code (only output is displayed).</p>
+<p>Next, I’m going to create a summary of the data set and check for duplicate or missing values…</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a>data_checks <span class="ot">&lt;-</span> superstore <span class="sc">|&gt;</span></span>
+<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">order_lines =</span> <span class="fu">n</span>(),</span>
+<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">unique_orders =</span> <span class="fu">n_distinct</span>(order_id),</span>
+<span id="cb54-5"><a href="#cb54-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">first_order =</span> <span class="fu">min</span>(order_date),</span>
+<span id="cb54-6"><a href="#cb54-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">last_order =</span> <span class="fu">max</span>(order_date),</span>
+<span id="cb54-7"><a href="#cb54-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">duplicate_row_ids =</span> <span class="fu">n</span>() <span class="sc">-</span> <span class="fu">n_distinct</span>(row_id)</span>
+<span id="cb54-8"><a href="#cb54-8" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb54-9"><a href="#cb54-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb54-10"><a href="#cb54-10" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(data_checks, <span class="at">caption =</span> <span class="st">"Dataset size and date coverage"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Dataset size and date coverage</caption>
+<colgroup>
+<col style="width: 17%">
+<col style="width: 20%">
+<col style="width: 17%">
+<col style="width: 16%">
+<col style="width: 26%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">order_lines</th>
+<th style="text-align: right;">unique_orders</th>
+<th style="text-align: left;">first_order</th>
+<th style="text-align: left;">last_order</th>
+<th style="text-align: right;">duplicate_row_ids</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">9994</td>
+<td style="text-align: right;">5009</td>
+<td style="text-align: left;">2014-01-03</td>
+<td style="text-align: left;">2017-12-30</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a>missing_checks <span class="ot">&lt;-</span> superstore <span class="sc">|&gt;</span></span>
+<span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="fu">across</span>(<span class="fu">everything</span>(), <span class="sc">~</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(.x)))) <span class="sc">|&gt;</span></span>
+<span id="cb55-3"><a href="#cb55-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(<span class="fu">everything</span>(), <span class="at">names_to =</span> <span class="st">"variable"</span>, <span class="at">values_to =</span> <span class="st">"missing"</span>)</span>
+<span id="cb55-4"><a href="#cb55-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb55-5"><a href="#cb55-5" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(missing_checks, <span class="at">caption =</span> <span class="st">"Missing values by variable"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Missing values by variable</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;">variable</th>
+<th style="text-align: right;">missing</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">row_id</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">order_id</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">order_date</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">ship_date</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">ship_mode</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">customer_id</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">customer_name</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">segment</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">country</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">city</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">state</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">postal_code</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">region</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">product_id</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">category</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">sub_category</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">product_name</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">sales</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">quantity</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">discount</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">profit</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>There are 9994 order lines and 5009 unique orders. The checks identify 0 duplicate row IDs and 0 missing cells. Looks like no missing or duplicate values… Perfect!</p>
+<section id="response-and-predictors" class="level2">
+<h2 class="anchored" data-anchor-id="response-and-predictors">Response and predictors</h2>
+<p>Here are the variables I will be including in this exploration (predictors and response):</p>
+<ul>
+<li>Profit (response): Dollar profit or loss for an order line</li>
+<li>Sales (predictor): Dollar size of the sale</li>
+<li>Quantity (predictor): Number of units in the order line</li>
+<li>Discount (predictor): Discount proportion, such as 0.20 for 20%</li>
+<li>Category (predictor): Broad product group</li>
+<li>Segment (predictor): Customer segment</li>
+<li>Region (predictor): Geographic region</li>
+</ul>
+<p>I excluded identifiers and customer names because the goal is to learn relationships using general order characteristics. I also excluded <code>profit_status</code>, which is calculated from profit and would leak response information into the predictors. Negative profits and unusually large transactions remain in the data because they are relevant to the prediction task.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb56"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Select the response and six predictors; retain categorical columns as factors.</span></span>
+<span id="cb56-2"><a href="#cb56-2" aria-hidden="true" tabindex="-1"></a>model_data <span class="ot">&lt;-</span> superstore <span class="sc">|&gt;</span></span>
+<span id="cb56-3"><a href="#cb56-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(profit, sales, quantity, discount, category, segment, region) <span class="sc">|&gt;</span></span>
+<span id="cb56-4"><a href="#cb56-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">c</span>(category, segment, region), as.factor))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+<section id="trainingtest-split-and-cross-validation" class="level1">
+<h1>Training/test split and cross-validation</h1>
+<p>I used a 70% training and 30% test split. Stratification by profit helps distribute its range across the two sets. I used the training set for five-fold cross-validation. In this, each model is fitted on four folds and evaluated on the remaining fold, repeating until each fold has been held out once.</p>
+<p>Both model families use identical folds for a fairer comparison. The test set is not used to tune either model of course. This is a random split of order lines, so related orders, customers, and products may appear in both sets. Performance therefore describes held-out lines from this data set, rather than entirely new customers or future time periods.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb57"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">120</span>)</span>
+<span id="cb57-2"><a href="#cb57-2" aria-hidden="true" tabindex="-1"></a>data_split <span class="ot">&lt;-</span> <span class="fu">initial_split</span>(model_data, <span class="at">prop =</span> <span class="fl">0.70</span>, <span class="at">strata =</span> profit)</span>
+<span id="cb57-3"><a href="#cb57-3" aria-hidden="true" tabindex="-1"></a>train_data <span class="ot">&lt;-</span> <span class="fu">training</span>(data_split)</span>
+<span id="cb57-4"><a href="#cb57-4" aria-hidden="true" tabindex="-1"></a>test_data <span class="ot">&lt;-</span> <span class="fu">testing</span>(data_split)</span>
+<span id="cb57-5"><a href="#cb57-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb57-6"><a href="#cb57-6" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">121</span>)</span>
+<span id="cb57-7"><a href="#cb57-7" aria-hidden="true" tabindex="-1"></a>folds <span class="ot">&lt;-</span> <span class="fu">vfold_cv</span>(train_data, <span class="at">v =</span> <span class="dv">5</span>, <span class="at">strata =</span> profit)</span>
+<span id="cb57-8"><a href="#cb57-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb57-9"><a href="#cb57-9" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(</span>
+<span id="cb57-10"><a href="#cb57-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">dataset =</span> <span class="fu">c</span>(<span class="st">"Training"</span>, <span class="st">"Test"</span>),</span>
+<span id="cb57-11"><a href="#cb57-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">order_lines =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(train_data), <span class="fu">nrow</span>(test_data)),</span>
+<span id="cb57-12"><a href="#cb57-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">percent =</span> <span class="dv">100</span> <span class="sc">*</span> order_lines <span class="sc">/</span> <span class="fu">nrow</span>(model_data)</span>
+<span id="cb57-13"><a href="#cb57-13" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb57-14"><a href="#cb57-14" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">1</span>, <span class="at">caption =</span> <span class="st">"Training and test sample sizes"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Training and test sample sizes</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;">dataset</th>
+<th style="text-align: right;">order_lines</th>
+<th style="text-align: right;">percent</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Training</td>
+<td style="text-align: right;">6994</td>
+<td style="text-align: right;">70</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Test</td>
+<td style="text-align: right;">3000</td>
+<td style="text-align: right;">30</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>Our training data contains 6994 order lines and our test data contains 3000 order lines.</p>
+<section id="training-data-exploration" class="level2">
+<h2 class="anchored" data-anchor-id="training-data-exploration">Training-data exploration</h2>
+<p>The following summary and plot adapt the analysis using only the training data.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a>train_data <span class="sc">|&gt;</span></span>
+<span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(category) <span class="sc">|&gt;</span></span>
+<span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb58-4"><a href="#cb58-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">order_lines =</span> <span class="fu">n</span>(),</span>
+<span id="cb58-5"><a href="#cb58-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">mean_profit =</span> <span class="fu">mean</span>(profit),</span>
+<span id="cb58-6"><a href="#cb58-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">median_profit =</span> <span class="fu">median</span>(profit),</span>
+<span id="cb58-7"><a href="#cb58-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">sd_profit =</span> <span class="fu">sd</span>(profit),</span>
+<span id="cb58-8"><a href="#cb58-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb58-9"><a href="#cb58-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb58-10"><a href="#cb58-10" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">2</span>, <span class="at">caption =</span> <span class="st">"Training-set profit per order line by category"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Training-set profit per order line by category</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;">category</th>
+<th style="text-align: right;">order_lines</th>
+<th style="text-align: right;">mean_profit</th>
+<th style="text-align: right;">median_profit</th>
+<th style="text-align: right;">sd_profit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Furniture</td>
+<td style="text-align: right;">1472</td>
+<td style="text-align: right;">7.71</td>
+<td style="text-align: right;">7.80</td>
+<td style="text-align: right;">142.84</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Office Supplies</td>
+<td style="text-align: right;">4248</td>
+<td style="text-align: right;">22.91</td>
+<td style="text-align: right;">6.88</td>
+<td style="text-align: right;">173.07</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Technology</td>
+<td style="text-align: right;">1274</td>
+<td style="text-align: right;">80.67</td>
+<td style="text-align: right;">24.70</td>
+<td style="text-align: right;">447.79</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>These results describe the training data.</p>
+<p>“Technology” has the highest mean ($80.67) and median ($24.70) profit per order line, but also the greatest variability (SD = $447.79). “Office Supplies” has the most order lines and a mean substantially above its median, suggesting some large profits raise the average. “Furniture” has the lowest mean profit ($7.71).</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb59"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(train_data, <span class="fu">aes</span>(<span class="at">x =</span> discount, <span class="at">y =</span> profit, <span class="at">color =</span> category)) <span class="sc">+</span></span>
+<span id="cb59-2"><a href="#cb59-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="dv">0</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> <span class="st">"gray"</span>) <span class="sc">+</span></span>
+<span id="cb59-3"><a href="#cb59-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.25</span>, <span class="at">size =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb59-4"><a href="#cb59-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_percent</span>()) <span class="sc">+</span></span>
+<span id="cb59-5"><a href="#cb59-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_dollar</span>()) <span class="sc">+</span></span>
+<span id="cb59-6"><a href="#cb59-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Discount and profit in the training data"</span>,</span>
+<span id="cb59-7"><a href="#cb59-7" aria-hidden="true" tabindex="-1"></a>       <span class="at">x =</span> <span class="st">"Discount"</span>, <span class="at">y =</span> <span class="st">"Profit per order line (USD)"</span>, <span class="at">color =</span> <span class="st">"Category"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="ST558_FinalProject_files/figure-html/unnamed-chunk-7-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>This plot helps identify variation and extreme profit values.</p>
+<p>Higher discounts generally coincide with lower profits and more losses, while the largest profits occur at low or zero discounts. “Technology” shows the most extreme profits and losses. This suggests a negative association between discount and profit in the training data, but does not establish causation.</p>
+</section>
+</section>
+<section id="evaluation-metric" class="level1">
+<h1>Evaluation metric</h1>
+<p>My primary metric is <strong>root mean squared error (RMSE)</strong>:</p>
+<p>RMSE is measured in dollars, with lower values indicating better predictions. Squaring errors gives larger mistakes more influence, which is useful when large errors on highly profitable or loss-making lines matter. It also makes the score sensitive to extreme observations.</p>
+<p>I also report <strong>mean absolute error (MAE)</strong>, the average absolute prediction error in dollars. MAE provides additional context because it gives less weight to unusually large errors. RMSE is the selection criterion; MAE is a secondary descriptive metric. But one thing to note is that during ties between model performance metrics, we always go with the lowest RMSE.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb60"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a>regression_metrics <span class="ot">&lt;-</span> <span class="fu">metric_set</span>(rmse, mae)</span>
+<span id="cb60-2"><a href="#cb60-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb60-3"><a href="#cb60-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Both engines can use factor predictors directly, so dummy variables and</span></span>
+<span id="cb60-4"><a href="#cb60-4" aria-hidden="true" tabindex="-1"></a><span class="co"># normalization are unnecessary. A workflow keeps preprocessing and fitting together.</span></span>
+<span id="cb60-5"><a href="#cb60-5" aria-hidden="true" tabindex="-1"></a>profit_recipe <span class="ot">&lt;-</span> <span class="fu">recipe</span>(</span>
+<span id="cb60-6"><a href="#cb60-6" aria-hidden="true" tabindex="-1"></a>  profit <span class="sc">~</span> sales <span class="sc">+</span> quantity <span class="sc">+</span> discount <span class="sc">+</span> category <span class="sc">+</span> segment <span class="sc">+</span> region,</span>
+<span id="cb60-7"><a href="#cb60-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> train_data</span>
+<span id="cb60-8"><a href="#cb60-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="regression-tree" class="level1">
+<h1>Regression tree</h1>
+<p>A regression tree repeatedly divides the data into smaller groups using predictor-based rules. For example, a split might separate order lines with a discount below a threshold from those above it. The algorithm searches for splits that reduce the sum of squared errors within the resulting groups. A terminal node, or leaf, predicts the mean training profit among the observations in that leaf.</p>
+<p>Trees can capture nonlinear relationships and interactions without specifying them in advance. They are relatively easy to explain, but a deep tree can fit noise, and small changes in the training data can produce a different tree. A shallow tree may instead miss important patterns.</p>
+<p>I tuned <code>cost_complexity</code>, the penalty used to discourage unnecessary splits, and <code>tree_depth</code>, the maximum depth. A larger complexity penalty generally favors a simpler tree. I hold <code>min_n</code>, the minimum number of observations required to attempt a split, at 10. My grid contains 20 combinations, evaluated with five-fold cross-validation.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Define a tunable regression tree using the rpart engine.</span></span>
+<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>tree_spec <span class="ot">&lt;-</span> <span class="fu">decision_tree</span>(</span>
+<span id="cb61-3"><a href="#cb61-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">cost_complexity =</span> <span class="fu">tune</span>(),</span>
+<span id="cb61-4"><a href="#cb61-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">tree_depth =</span> <span class="fu">tune</span>(),</span>
+<span id="cb61-5"><a href="#cb61-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_n =</span> <span class="dv">10</span></span>
+<span id="cb61-6"><a href="#cb61-6" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb61-7"><a href="#cb61-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_engine</span>(<span class="st">"rpart"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb61-8"><a href="#cb61-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_mode</span>(<span class="st">"regression"</span>)</span>
+<span id="cb61-9"><a href="#cb61-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb61-10"><a href="#cb61-10" aria-hidden="true" tabindex="-1"></a>tree_workflow <span class="ot">&lt;-</span> <span class="fu">workflow</span>() <span class="sc">|&gt;</span></span>
+<span id="cb61-11"><a href="#cb61-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">add_recipe</span>(profit_recipe) <span class="sc">|&gt;</span></span>
+<span id="cb61-12"><a href="#cb61-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">add_model</span>(tree_spec)</span>
+<span id="cb61-13"><a href="#cb61-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb61-14"><a href="#cb61-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Explicit grid: five complexity values crossed with four tree depths.</span></span>
+<span id="cb61-15"><a href="#cb61-15" aria-hidden="true" tabindex="-1"></a>tree_grid <span class="ot">&lt;-</span> tidyr<span class="sc">::</span><span class="fu">crossing</span>(</span>
+<span id="cb61-16"><a href="#cb61-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">cost_complexity =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.0001</span>, <span class="fl">0.001</span>, <span class="fl">0.01</span>, <span class="fl">0.1</span>),</span>
+<span id="cb61-17"><a href="#cb61-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">tree_depth =</span> <span class="fu">c</span>(<span class="dv">3</span>L, <span class="dv">5</span>L, <span class="dv">8</span>L, <span class="dv">12</span>L)</span>
+<span id="cb61-18"><a href="#cb61-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb61-19"><a href="#cb61-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb61-20"><a href="#cb61-20" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">122</span>)</span>
+<span id="cb61-21"><a href="#cb61-21" aria-hidden="true" tabindex="-1"></a>tree_results <span class="ot">&lt;-</span> <span class="fu">tune_grid</span>(</span>
+<span id="cb61-22"><a href="#cb61-22" aria-hidden="true" tabindex="-1"></a>  tree_workflow,</span>
+<span id="cb61-23"><a href="#cb61-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">resamples =</span> folds,</span>
+<span id="cb61-24"><a href="#cb61-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">grid =</span> tree_grid,</span>
+<span id="cb61-25"><a href="#cb61-25" aria-hidden="true" tabindex="-1"></a>  <span class="at">metrics =</span> regression_metrics,</span>
+<span id="cb61-26"><a href="#cb61-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">control =</span> <span class="fu">control_grid</span>(<span class="at">verbose =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb61-27"><a href="#cb61-27" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 1/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 1/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 2/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 2/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 3/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 3/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 4/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 4/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 5/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 5/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 6/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 6/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 7/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 7/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 8/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 8/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 9/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 9/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 10/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 10/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 11/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 11/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 12/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 12/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 13/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 13/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 14/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 14/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 15/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 15/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 16/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 16/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 17/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 17/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 18/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 18/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 19/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 19/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 20/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 20/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 1/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 1/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 2/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 2/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 3/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 3/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 4/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 4/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 5/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 5/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 6/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 6/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 7/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 7/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 8/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 8/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 9/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 9/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 10/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 10/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 11/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 11/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 12/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 12/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 13/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 13/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 14/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 14/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 15/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 15/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 16/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 16/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 17/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 17/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 18/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 18/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 19/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 19/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 20/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 20/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 1/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 1/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 2/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 2/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 3/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 3/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 4/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 4/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 5/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 5/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 6/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 6/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 7/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 7/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 8/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 8/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 9/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 9/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 10/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 10/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 11/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 11/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 12/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 12/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 13/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 13/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 14/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 14/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 15/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 15/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 16/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 16/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 17/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 17/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 18/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 18/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 19/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 19/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 20/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 20/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 1/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 1/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 2/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 2/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 3/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 3/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 4/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 4/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 5/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 5/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 6/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 6/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 7/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 7/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 8/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 8/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 9/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 9/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 10/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 10/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 11/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 11/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 12/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 12/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 13/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 13/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 14/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 14/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 15/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 15/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 16/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 16/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 17/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 17/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 18/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 18/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 19/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 19/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 20/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 20/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 1/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 1/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 2/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 2/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 3/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 3/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 4/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 4/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 5/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 5/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 6/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 6/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 7/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 7/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 8/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 8/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 9/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 9/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 10/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 10/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 11/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 11/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 12/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 12/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 13/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 13/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 14/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 14/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 15/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 15/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 16/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 16/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 17/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 17/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 18/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 18/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 19/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 19/20 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 20/20</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 20/20 (predictions)</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb272"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb272-1"><a href="#cb272-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_best</span>(tree_results, <span class="at">metric =</span> <span class="st">"rmse"</span>, <span class="at">n =</span> <span class="dv">5</span>) <span class="sc">|&gt;</span></span>
+<span id="cb272-2"><a href="#cb272-2" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>, <span class="at">caption =</span> <span class="st">"Five best regression tree configurations"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Five best regression tree configurations</caption>
+<colgroup>
+<col style="width: 19%">
+<col style="width: 13%">
+<col style="width: 9%">
+<col style="width: 13%">
+<col style="width: 9%">
+<col style="width: 3%">
+<col style="width: 9%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">cost_complexity</th>
+<th style="text-align: right;">tree_depth</th>
+<th style="text-align: left;">.metric</th>
+<th style="text-align: left;">.estimator</th>
+<th style="text-align: right;">mean</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">std_err</th>
+<th style="text-align: left;">.config</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0.000</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">184.258</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">17.229</td>
+<td style="text-align: left;">pre0_mod03_post0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">0.000</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">184.322</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">17.222</td>
+<td style="text-align: left;">pre0_mod07_post0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">0.000</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">184.479</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">16.877</td>
+<td style="text-align: left;">pre0_mod08_post0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">0.000</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">184.598</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">16.881</td>
+<td style="text-align: left;">pre0_mod04_post0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">0.001</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">184.931</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">17.052</td>
+<td style="text-align: left;">pre0_mod11_post0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb273"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb273-1"><a href="#cb273-1" aria-hidden="true" tabindex="-1"></a>best_tree <span class="ot">&lt;-</span> <span class="fu">select_best</span>(tree_results, <span class="at">metric =</span> <span class="st">"rmse"</span>)</span>
+<span id="cb273-2"><a href="#cb273-2" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(best_tree, <span class="at">caption =</span> <span class="st">"Selected tree tuning parameters"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Selected tree tuning parameters</caption>
+<thead>
+<tr class="header">
+<th style="text-align: right;">cost_complexity</th>
+<th style="text-align: right;">tree_depth</th>
+<th style="text-align: left;">.config</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: left;">pre0_mod03_post0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb274"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb274-1"><a href="#cb274-1" aria-hidden="true" tabindex="-1"></a>final_tree_workflow <span class="ot">&lt;-</span> <span class="fu">finalize_workflow</span>(tree_workflow, best_tree)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>So, our best tree was <code>pre0_mod03_post0</code> which has a tree depth of <code>8</code>, a mean of <code>184.258</code>, and a standard error of <code>17.229</code>.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb275"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb275-1"><a href="#cb275-1" aria-hidden="true" tabindex="-1"></a><span class="fu">collect_metrics</span>(tree_results) <span class="sc">|&gt;</span></span>
+<span id="cb275-2"><a href="#cb275-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(.metric <span class="sc">==</span> <span class="st">"rmse"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb275-3"><a href="#cb275-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> <span class="fu">factor</span>(cost_complexity), <span class="at">y =</span> mean,</span>
+<span id="cb275-4"><a href="#cb275-4" aria-hidden="true" tabindex="-1"></a>             <span class="at">color =</span> <span class="fu">factor</span>(tree_depth), <span class="at">group =</span> <span class="fu">factor</span>(tree_depth))) <span class="sc">+</span></span>
+<span id="cb275-5"><a href="#cb275-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>() <span class="sc">+</span></span>
+<span id="cb275-6"><a href="#cb275-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>() <span class="sc">+</span></span>
+<span id="cb275-7"><a href="#cb275-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Regression tree cross-validation performance"</span>,</span>
+<span id="cb275-8"><a href="#cb275-8" aria-hidden="true" tabindex="-1"></a>       <span class="at">x =</span> <span class="st">"Complexity penalty"</span>, <span class="at">y =</span> <span class="st">"Mean cross-validation RMSE (USD)"</span>,</span>
+<span id="cb275-9"><a href="#cb275-9" aria-hidden="true" tabindex="-1"></a>       <span class="at">color =</span> <span class="st">"Maximum depth"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="ST558_FinalProject_files/figure-html/unnamed-chunk-10-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The selected tree, <code>pre0_mod03_post0</code>, has an extremely small complexity penalty and a maximum depth of <code>8</code>. It has the lowest mean validation RMSE among the configurations tested.</p>
+</section>
+<section id="random-forest" class="level1">
+<h1>Random forest</h1>
+<p>A random forest combines many regression trees. Each tree is trained on a bootstrap sample, obtained by sampling training observations with replacement. At each split, the algorithm considers a randomly selected subset of predictors instead of always considering all predictors. For regression, the forest averages the predictions from its trees.</p>
+<p>Averaging helps reduce the instability of a single tree. Random predictor selection makes the trees less similar, which can improve the benefit from averaging. Forests can capture nonlinear patterns and interactions, but they require more computation and are harder to explain than one tree. They can still make large errors and generally do not extrapolate beyond the range of training responses.</p>
+<p>The <code>mtry</code> parameter controls the number of predictors considered at each split. I tested every value from 1 through 6 because there are six predictors and no dummy-variable expansion. I also tuned <code>min_n</code> using values of 5, 10, and 20. The number of trees is fixed at 500. This produces 18 configurations evaluated using the same folds as the regression tree.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb276"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb276-1"><a href="#cb276-1" aria-hidden="true" tabindex="-1"></a>forest_spec <span class="ot">&lt;-</span> <span class="fu">rand_forest</span>(</span>
+<span id="cb276-2"><a href="#cb276-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">mtry =</span> <span class="fu">tune</span>(),</span>
+<span id="cb276-3"><a href="#cb276-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">trees =</span> <span class="dv">500</span>,</span>
+<span id="cb276-4"><a href="#cb276-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_n =</span> <span class="fu">tune</span>()</span>
+<span id="cb276-5"><a href="#cb276-5" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb276-6"><a href="#cb276-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_engine</span>(<span class="st">"ranger"</span>, <span class="at">num.threads =</span> <span class="dv">1</span>, <span class="at">seed =</span> <span class="dv">123</span>) <span class="sc">|&gt;</span></span>
+<span id="cb276-7"><a href="#cb276-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set_mode</span>(<span class="st">"regression"</span>)</span>
+<span id="cb276-8"><a href="#cb276-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb276-9"><a href="#cb276-9" aria-hidden="true" tabindex="-1"></a>forest_workflow <span class="ot">&lt;-</span> <span class="fu">workflow</span>() <span class="sc">|&gt;</span></span>
+<span id="cb276-10"><a href="#cb276-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">add_recipe</span>(profit_recipe) <span class="sc">|&gt;</span></span>
+<span id="cb276-11"><a href="#cb276-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">add_model</span>(forest_spec)</span>
+<span id="cb276-12"><a href="#cb276-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb276-13"><a href="#cb276-13" aria-hidden="true" tabindex="-1"></a>forest_grid <span class="ot">&lt;-</span> tidyr<span class="sc">::</span><span class="fu">crossing</span>(</span>
+<span id="cb276-14"><a href="#cb276-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">mtry =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">6</span>,</span>
+<span id="cb276-15"><a href="#cb276-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">min_n =</span> <span class="fu">c</span>(<span class="dv">5</span>L, <span class="dv">10</span>L, <span class="dv">20</span>L)</span>
+<span id="cb276-16"><a href="#cb276-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb276-17"><a href="#cb276-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb276-18"><a href="#cb276-18" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb276-19"><a href="#cb276-19" aria-hidden="true" tabindex="-1"></a>forest_results <span class="ot">&lt;-</span> <span class="fu">tune_grid</span>(</span>
+<span id="cb276-20"><a href="#cb276-20" aria-hidden="true" tabindex="-1"></a>  forest_workflow,</span>
+<span id="cb276-21"><a href="#cb276-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">resamples =</span> folds,</span>
+<span id="cb276-22"><a href="#cb276-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">grid =</span> forest_grid,</span>
+<span id="cb276-23"><a href="#cb276-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">metrics =</span> regression_metrics,</span>
+<span id="cb276-24"><a href="#cb276-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">control =</span> <span class="fu">control_grid</span>(<span class="at">verbose =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb276-25"><a href="#cb276-25" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 1/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 1/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 2/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 2/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 3/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 3/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 4/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 4/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 5/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 5/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 6/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 6/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 7/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 7/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 8/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 8/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 9/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 9/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 10/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 10/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 11/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 11/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 12/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 12/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 13/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 13/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 14/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 14/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 15/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 15/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 16/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 16/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 17/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 17/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 18/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold1: preprocessor 1/1, model 18/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 1/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 1/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 2/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 2/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 3/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 3/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 4/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 4/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 5/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 5/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 6/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 6/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 7/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 7/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 8/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 8/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 9/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 9/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 10/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 10/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 11/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 11/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 12/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 12/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 13/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 13/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 14/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 14/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 15/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 15/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 16/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 16/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 17/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 17/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 18/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold2: preprocessor 1/1, model 18/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 1/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 1/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 2/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 2/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 3/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 3/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 4/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 4/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 5/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 5/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 6/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 6/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 7/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 7/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 8/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 8/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 9/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 9/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 10/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 10/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 11/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 11/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 12/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 12/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 13/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 13/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 14/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 14/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 15/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 15/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 16/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 16/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 17/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 17/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 18/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold3: preprocessor 1/1, model 18/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 1/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 1/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 2/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 2/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 3/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 3/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 4/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 4/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 5/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 5/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 6/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 6/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 7/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 7/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 8/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 8/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 9/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 9/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 10/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 10/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 11/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 11/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 12/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 12/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 13/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 13/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 14/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 14/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 15/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 15/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 16/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 16/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 17/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 17/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 18/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold4: preprocessor 1/1, model 18/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1 (prediction data)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 1/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 1/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 2/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 2/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 3/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 3/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 4/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 4/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 5/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 5/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 6/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 6/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 7/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 7/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 8/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 8/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 9/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 9/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 10/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 10/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 11/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 11/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 12/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 12/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 13/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 13/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 14/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 14/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 15/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 15/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 16/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 16/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 17/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 17/18 (predictions)</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 18/18</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>i Fold5: preprocessor 1/1, model 18/18 (predictions)</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb467"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb467-1"><a href="#cb467-1" aria-hidden="true" tabindex="-1"></a><span class="fu">show_best</span>(forest_results, <span class="at">metric =</span> <span class="st">"rmse"</span>, <span class="at">n =</span> <span class="dv">5</span>) <span class="sc">|&gt;</span></span>
+<span id="cb467-2"><a href="#cb467-2" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">3</span>, <span class="at">caption =</span> <span class="st">"Five best random forest configurations"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Five best random forest configurations</caption>
+<colgroup>
+<col style="width: 7%">
+<col style="width: 9%">
+<col style="width: 12%">
+<col style="width: 16%">
+<col style="width: 12%">
+<col style="width: 4%">
+<col style="width: 12%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">mtry</th>
+<th style="text-align: right;">min_n</th>
+<th style="text-align: left;">.metric</th>
+<th style="text-align: left;">.estimator</th>
+<th style="text-align: right;">mean</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">std_err</th>
+<th style="text-align: left;">.config</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">138.032</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">14.577</td>
+<td style="text-align: left;">pre0_mod10_post0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">139.552</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">15.071</td>
+<td style="text-align: left;">pre0_mod11_post0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">140.830</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">16.144</td>
+<td style="text-align: left;">pre0_mod07_post0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">142.528</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">15.141</td>
+<td style="text-align: left;">pre0_mod13_post0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: left;">rmse</td>
+<td style="text-align: left;">standard</td>
+<td style="text-align: right;">142.891</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">16.552</td>
+<td style="text-align: left;">pre0_mod08_post0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb468"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb468-1"><a href="#cb468-1" aria-hidden="true" tabindex="-1"></a>best_forest <span class="ot">&lt;-</span> <span class="fu">select_best</span>(forest_results, <span class="at">metric =</span> <span class="st">"rmse"</span>)</span>
+<span id="cb468-2"><a href="#cb468-2" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(best_forest, <span class="at">caption =</span> <span class="st">"Selected forest tuning parameters"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Selected forest tuning parameters</caption>
+<thead>
+<tr class="header">
+<th style="text-align: right;">mtry</th>
+<th style="text-align: right;">min_n</th>
+<th style="text-align: left;">.config</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: left;">pre0_mod10_post0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb469"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb469-1"><a href="#cb469-1" aria-hidden="true" tabindex="-1"></a>final_forest_workflow <span class="ot">&lt;-</span> <span class="fu">finalize_workflow</span>(forest_workflow, best_forest)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>So, our best forest is <code>pre0_mod10_post0</code> with a mtry of <code>4</code>, a min_n of <code>5</code>, a mean of <code>138.032</code>, and a standard error of <code>14.577</code>.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb470"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb470-1"><a href="#cb470-1" aria-hidden="true" tabindex="-1"></a><span class="fu">collect_metrics</span>(forest_results) <span class="sc">|&gt;</span></span>
+<span id="cb470-2"><a href="#cb470-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(.metric <span class="sc">==</span> <span class="st">"rmse"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb470-3"><a href="#cb470-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(<span class="at">x =</span> mtry, <span class="at">y =</span> mean, <span class="at">color =</span> <span class="fu">factor</span>(min_n), <span class="at">group =</span> <span class="fu">factor</span>(min_n))) <span class="sc">+</span></span>
+<span id="cb470-4"><a href="#cb470-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>() <span class="sc">+</span></span>
+<span id="cb470-5"><a href="#cb470-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>() <span class="sc">+</span></span>
+<span id="cb470-6"><a href="#cb470-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">breaks =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">6</span>) <span class="sc">+</span></span>
+<span id="cb470-7"><a href="#cb470-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Random forest cross-validation performance"</span>,</span>
+<span id="cb470-8"><a href="#cb470-8" aria-hidden="true" tabindex="-1"></a>       <span class="at">x =</span> <span class="st">"Predictors considered at each split (mtry)"</span>,</span>
+<span id="cb470-9"><a href="#cb470-9" aria-hidden="true" tabindex="-1"></a>       <span class="at">y =</span> <span class="st">"Mean cross-validation RMSE (USD)"</span>, <span class="at">color =</span> <span class="st">"Minimum node size"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="ST558_FinalProject_files/figure-html/unnamed-chunk-12-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The best selected forest, <code>pre0_mod10_post0</code>, uses <code>4</code> predictors at each split and a minimum node size of <code>5</code>. It has the lowest mean cross-validation RMSE among the forest configurations tested.</p>
+</section>
+<section id="test-set-comparison-and-final-model-selection" class="level1">
+<h1>Test-set comparison and final model selection</h1>
+<p>Now that tuning is complete, <code>last_fit()</code> fits each selected workflow on the entire training set and evaluates it on the same test set. Here, we can choose the overall winner by test RMSE. Because the test scores determine the winner, they are model-selection results, not a separate unbiased final evaluation of the selected model.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb471"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb471-1"><a href="#cb471-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">124</span>)</span>
+<span id="cb471-2"><a href="#cb471-2" aria-hidden="true" tabindex="-1"></a>tree_test_fit <span class="ot">&lt;-</span> <span class="fu">last_fit</span>(final_tree_workflow, <span class="at">split =</span> data_split,</span>
+<span id="cb471-3"><a href="#cb471-3" aria-hidden="true" tabindex="-1"></a>                          <span class="at">metrics =</span> regression_metrics)</span>
+<span id="cb471-4"><a href="#cb471-4" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">125</span>)</span>
+<span id="cb471-5"><a href="#cb471-5" aria-hidden="true" tabindex="-1"></a>forest_test_fit <span class="ot">&lt;-</span> <span class="fu">last_fit</span>(final_forest_workflow, <span class="at">split =</span> data_split,</span>
+<span id="cb471-6"><a href="#cb471-6" aria-hidden="true" tabindex="-1"></a>                            <span class="at">metrics =</span> regression_metrics)</span>
+<span id="cb471-7"><a href="#cb471-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb471-8"><a href="#cb471-8" aria-hidden="true" tabindex="-1"></a>test_comparison <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb471-9"><a href="#cb471-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">collect_metrics</span>(tree_test_fit) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">"Regression tree"</span>),</span>
+<span id="cb471-10"><a href="#cb471-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">collect_metrics</span>(forest_test_fit) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">"Random forest"</span>)</span>
+<span id="cb471-11"><a href="#cb471-11" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
+<span id="cb471-12"><a href="#cb471-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(model, .metric, .estimate) <span class="sc">|&gt;</span></span>
+<span id="cb471-13"><a href="#cb471-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> .metric, <span class="at">values_from =</span> .estimate) <span class="sc">|&gt;</span></span>
+<span id="cb471-14"><a href="#cb471-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">tie_priority =</span> <span class="fu">if_else</span>(model <span class="sc">==</span> <span class="st">"Regression tree"</span>, <span class="dv">1</span>L, <span class="dv">2</span>L)) <span class="sc">|&gt;</span></span>
+<span id="cb471-15"><a href="#cb471-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(rmse, tie_priority) <span class="sc">|&gt;</span></span>
+<span id="cb471-16"><a href="#cb471-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span>tie_priority)</span>
+<span id="cb471-17"><a href="#cb471-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb471-18"><a href="#cb471-18" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(<span class="fu">is.finite</span>(test_comparison<span class="sc">$</span>rmse)))</span>
+<span id="cb471-19"><a href="#cb471-19" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(test_comparison, <span class="at">digits =</span> <span class="dv">2</span>,</span>
+<span id="cb471-20"><a href="#cb471-20" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"Selected models evaluated on the held-out test set"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Selected models evaluated on the held-out test set</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;">model</th>
+<th style="text-align: right;">rmse</th>
+<th style="text-align: right;">mae</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Random forest</td>
+<td style="text-align: right;">109.36</td>
+<td style="text-align: right;">24.23</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Regression tree</td>
+<td style="text-align: right;">150.49</td>
+<td style="text-align: right;">29.84</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb472"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb472-1"><a href="#cb472-1" aria-hidden="true" tabindex="-1"></a>winner_name <span class="ot">&lt;-</span> test_comparison<span class="sc">$</span>model[<span class="dv">1</span>]</span>
+<span id="cb472-2"><a href="#cb472-2" aria-hidden="true" tabindex="-1"></a>winner_rmse <span class="ot">&lt;-</span> test_comparison<span class="sc">$</span>rmse[<span class="dv">1</span>]</span>
+<span id="cb472-3"><a href="#cb472-3" aria-hidden="true" tabindex="-1"></a>winner_mae <span class="ot">&lt;-</span> test_comparison<span class="sc">$</span>mae[<span class="dv">1</span>]</span>
+<span id="cb472-4"><a href="#cb472-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb472-5"><a href="#cb472-5" aria-hidden="true" tabindex="-1"></a><span class="co"># A simple reference model always predicts the training-set mean profit.</span></span>
+<span id="cb472-6"><a href="#cb472-6" aria-hidden="true" tabindex="-1"></a>baseline_rmse <span class="ot">&lt;-</span> <span class="fu">rmse_vec</span>(test_data<span class="sc">$</span>profit, <span class="fu">rep</span>(<span class="fu">mean</span>(train_data<span class="sc">$</span>profit), <span class="fu">nrow</span>(test_data)))</span>
+<span id="cb472-7"><a href="#cb472-7" aria-hidden="true" tabindex="-1"></a>baseline_mae <span class="ot">&lt;-</span> <span class="fu">mae_vec</span>(test_data<span class="sc">$</span>profit, <span class="fu">rep</span>(<span class="fu">mean</span>(train_data<span class="sc">$</span>profit), <span class="fu">nrow</span>(test_data)))</span>
+<span id="cb472-8"><a href="#cb472-8" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">model =</span> <span class="st">"Training-mean baseline"</span>, <span class="at">rmse =</span> baseline_rmse, <span class="at">mae =</span> baseline_mae) <span class="sc">|&gt;</span></span>
+<span id="cb472-9"><a href="#cb472-9" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">2</span>, <span class="at">caption =</span> <span class="st">"Baseline test performance for context"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Baseline test performance for context</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;">model</th>
+<th style="text-align: right;">rmse</th>
+<th style="text-align: right;">mae</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Training-mean baseline</td>
+<td style="text-align: right;">209.54</td>
+<td style="text-align: right;">63.46</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The selected model is <code>Random forest</code>, with a test RMSE of <code>109.36</code> and an MAE of <code>24.23</code>. Its predictions differ from observed profit by <code>$24.23</code> on average in absolute terms. RMSE gives additional weight to large errors.</p>
+<p>The training-mean baseline has a test RMSE of <code>209.54</code>. The selected model’s RMSE is <code>110.10</code> less the baseline’s. This reference shows whether the additional modeling improves on predicting a constant mean.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb473"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb473-1"><a href="#cb473-1" aria-hidden="true" tabindex="-1"></a>comparison_predictions <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
+<span id="cb473-2"><a href="#cb473-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">collect_predictions</span>(tree_test_fit) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">"Regression tree"</span>),</span>
+<span id="cb473-3"><a href="#cb473-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">collect_predictions</span>(forest_test_fit) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">"Random forest"</span>)</span>
+<span id="cb473-4"><a href="#cb473-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb473-5"><a href="#cb473-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb473-6"><a href="#cb473-6" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(comparison_predictions, <span class="fu">aes</span>(<span class="at">x =</span> profit, <span class="at">y =</span> .pred)) <span class="sc">+</span></span>
+<span id="cb473-7"><a href="#cb473-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_abline</span>(<span class="at">intercept =</span> <span class="dv">0</span>, <span class="at">slope =</span> <span class="dv">1</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">color =</span> <span class="st">"gray"</span>) <span class="sc">+</span></span>
+<span id="cb473-8"><a href="#cb473-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.3</span>, <span class="at">color =</span> <span class="st">"navyblue"</span>) <span class="sc">+</span></span>
+<span id="cb473-9"><a href="#cb473-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> model) <span class="sc">+</span></span>
+<span id="cb473-10"><a href="#cb473-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_dollar</span>()) <span class="sc">+</span></span>
+<span id="cb473-11"><a href="#cb473-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_dollar</span>()) <span class="sc">+</span></span>
+<span id="cb473-12"><a href="#cb473-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_equal</span>() <span class="sc">+</span></span>
+<span id="cb473-13"><a href="#cb473-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Observed and predicted profit on the test set"</span>,</span>
+<span id="cb473-14"><a href="#cb473-14" aria-hidden="true" tabindex="-1"></a>       <span class="at">x =</span> <span class="st">"Observed profit (USD)"</span>, <span class="at">y =</span> <span class="st">"Predicted profit (USD)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="ST558_FinalProject_files/figure-html/unnamed-chunk-14-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Points on the dashed line are exact predictions. Points above the line overestimate profit, and points below it underestimate profit.</p>
+<p>Both models predict profits near zero reasonably well but struggle with extreme profits and losses. The random forest produces smoother predictions, while the regression tree shows horizontal bands because observations in the same leaf receive identical predictions. Test RMSE and MAE are needed to determine which model performs better overall.</p>
+</section>
+<section id="refit-and-save-the-winning-model" class="level1">
+<h1>Refit and save the winning model</h1>
+<p>I refitted the winning workflow on all available model data, using the tuning parameters already selected. This model is intended for the API.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb474"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb474-1"><a href="#cb474-1" aria-hidden="true" tabindex="-1"></a>winning_workflow <span class="ot">&lt;-</span> final_forest_workflow</span>
+<span id="cb474-2"><a href="#cb474-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-3"><a href="#cb474-3" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">126</span>)</span>
+<span id="cb474-4"><a href="#cb474-4" aria-hidden="true" tabindex="-1"></a>final_model <span class="ot">&lt;-</span> <span class="fu">fit</span>(winning_workflow, <span class="at">data =</span> model_data)</span>
+<span id="cb474-5"><a href="#cb474-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-6"><a href="#cb474-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the API defaults</span></span>
+<span id="cb474-7"><a href="#cb474-7" aria-hidden="true" tabindex="-1"></a>most_common <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb474-8"><a href="#cb474-8" aria-hidden="true" tabindex="-1"></a>  counts <span class="ot">&lt;-</span> <span class="fu">table</span>(x)</span>
+<span id="cb474-9"><a href="#cb474-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(counts)[<span class="fu">which.max</span>(counts)]</span>
+<span id="cb474-10"><a href="#cb474-10" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb474-11"><a href="#cb474-11" aria-hidden="true" tabindex="-1"></a>api_defaults <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb474-12"><a href="#cb474-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">sales =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>sales),</span>
+<span id="cb474-13"><a href="#cb474-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">quantity =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>quantity),</span>
+<span id="cb474-14"><a href="#cb474-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">discount =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>discount),</span>
+<span id="cb474-15"><a href="#cb474-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">category =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>category),</span>
+<span id="cb474-16"><a href="#cb474-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">segment =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>segment),</span>
+<span id="cb474-17"><a href="#cb474-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">region =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>region)</span>
+<span id="cb474-18"><a href="#cb474-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb474-19"><a href="#cb474-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-20"><a href="#cb474-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Save the complete fitted workflow so its preprocessing travels with the model.</span></span>
+<span id="cb474-21"><a href="#cb474-21" aria-hidden="true" tabindex="-1"></a><span class="co"># rpart and ranger workflows can be serialized with saveRDS/readRDS.</span></span>
+<span id="cb474-22"><a href="#cb474-22" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(<span class="st">"models"</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb474-23"><a href="#cb474-23" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(final_model, <span class="st">"models/superstore_profit_model.rds"</span>)</span>
+<span id="cb474-24"><a href="#cb474-24" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(</span>
+<span id="cb474-25"><a href="#cb474-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(</span>
+<span id="cb474-26"><a href="#cb474-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">model_name =</span> winner_name,</span>
+<span id="cb474-27"><a href="#cb474-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">response =</span> <span class="st">"profit"</span>,</span>
+<span id="cb474-28"><a href="#cb474-28" aria-hidden="true" tabindex="-1"></a>    <span class="at">predictors =</span> <span class="fu">setdiff</span>(<span class="fu">names</span>(model_data), <span class="st">"profit"</span>),</span>
+<span id="cb474-29"><a href="#cb474-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">defaults =</span> api_defaults,</span>
+<span id="cb474-30"><a href="#cb474-30" aria-hidden="true" tabindex="-1"></a>    <span class="at">categorical_levels =</span> <span class="fu">lapply</span>(model_data[<span class="fu">c</span>(<span class="st">"category"</span>, <span class="st">"segment"</span>, <span class="st">"region"</span>)], levels),</span>
+<span id="cb474-31"><a href="#cb474-31" aria-hidden="true" tabindex="-1"></a>    <span class="at">selected_parameters =</span> best_forest,</span>
+<span id="cb474-32"><a href="#cb474-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">test_metrics =</span> test_comparison,</span>
+<span id="cb474-33"><a href="#cb474-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">training_seed =</span> <span class="dv">126</span></span>
+<span id="cb474-34"><a href="#cb474-34" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb474-35"><a href="#cb474-35" aria-hidden="true" tabindex="-1"></a>  <span class="st">"models/superstore_model_metadata.rds"</span></span>
+<span id="cb474-36"><a href="#cb474-36" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb474-37"><a href="#cb474-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-38"><a href="#cb474-38" aria-hidden="true" tabindex="-1"></a><span class="co"># Check that a freshly loaded model reproduces predictions.</span></span>
+<span id="cb474-39"><a href="#cb474-39" aria-hidden="true" tabindex="-1"></a>loaded_model <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"models/superstore_profit_model.rds"</span>)</span>
+<span id="cb474-40"><a href="#cb474-40" aria-hidden="true" tabindex="-1"></a>example_inputs <span class="ot">&lt;-</span> model_data <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="sc">-</span>profit) <span class="sc">|&gt;</span> <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">3</span>)</span>
+<span id="cb474-41"><a href="#cb474-41" aria-hidden="true" tabindex="-1"></a>original_predictions <span class="ot">&lt;-</span> <span class="fu">predict</span>(final_model, <span class="at">new_data =</span> example_inputs)</span>
+<span id="cb474-42"><a href="#cb474-42" aria-hidden="true" tabindex="-1"></a>loaded_predictions <span class="ot">&lt;-</span> <span class="fu">predict</span>(loaded_model, <span class="at">new_data =</span> example_inputs)</span>
+<span id="cb474-43"><a href="#cb474-43" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(original_predictions<span class="sc">$</span>.pred, loaded_predictions<span class="sc">$</span>.pred)))</span>
+<span id="cb474-44"><a href="#cb474-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-45"><a href="#cb474-45" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_cols</span>(example_inputs, loaded_predictions) <span class="sc">|&gt;</span></span>
+<span id="cb474-46"><a href="#cb474-46" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">2</span>, <span class="at">caption =</span> <span class="st">"Prediction and saved-model loading check (not validation data)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Prediction and saved-model loading check (not validation data)</caption>
+<colgroup>
+<col style="width: 10%">
+<col style="width: 13%">
+<col style="width: 13%">
+<col style="width: 24%">
+<col style="width: 15%">
+<col style="width: 10%">
+<col style="width: 10%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">sales</th>
+<th style="text-align: right;">quantity</th>
+<th style="text-align: right;">discount</th>
+<th style="text-align: left;">category</th>
+<th style="text-align: left;">segment</th>
+<th style="text-align: left;">region</th>
+<th style="text-align: right;">.pred</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">261.96</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: left;">Furniture</td>
+<td style="text-align: left;">Consumer</td>
+<td style="text-align: left;">South</td>
+<td style="text-align: right;">49.03</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">731.94</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: left;">Furniture</td>
+<td style="text-align: left;">Consumer</td>
+<td style="text-align: left;">South</td>
+<td style="text-align: right;">198.90</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">14.62</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: left;">Office Supplies</td>
+<td style="text-align: left;">Corporate</td>
+<td style="text-align: left;">West</td>
+<td style="text-align: right;">6.73</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb475"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb475-1"><a href="#cb475-1" aria-hidden="true" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="fu">as_tibble</span>(api_defaults), <span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb475-2"><a href="#cb475-2" aria-hidden="true" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">"Default predictor values for the future API"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<caption>Default predictor values for the future API</caption>
+<thead>
+<tr class="header">
+<th style="text-align: right;">sales</th>
+<th style="text-align: right;">quantity</th>
+<th style="text-align: right;">discount</th>
+<th style="text-align: left;">category</th>
+<th style="text-align: left;">segment</th>
+<th style="text-align: left;">region</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">229.858</td>
+<td style="text-align: right;">3.79</td>
+<td style="text-align: right;">0.156</td>
+<td style="text-align: left;">Office Supplies</td>
+<td style="text-align: left;">Consumer</td>
+<td style="text-align: left;">West</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p>The fitted workflow is saved as <code>models/superstore_profit_model.rds</code>. The companion metadata file stores the model name, predictor names, categorical levels, default inputs, tuning parameters, and test comparison. The API should load these files once at start up and pass correctly typed predictor rows to <code>predict()</code>. It should validate inputs and reject unrecognized category labels.</p>
+</section>
+<section id="conclusions-and-limitations" class="level1">
+<h1>Conclusions and limitations</h1>
+<p>Among the two tuned model families, <code>Random forest</code> is selected by test RMSE. Its MAE is <code>$24.23</code> per order line on this split.</p>
+<p>Some important limitations are that related customers, products, or orders can appear in both training and test sets, large transactions can strongly influence RMSE, and the six predictors might not tell the whole story. Tree-based models may also struggle with extreme values at times.</p>
 
 
 </section>

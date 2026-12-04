@@ -4,20 +4,20 @@
     "href": "ST558_FinalProject.html",
     "title": "ST 558: Final Project",
     "section": "",
-    "text": "Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see https://quarto.org."
+    "text": "This project uses the US Superstore Data from this Kaggle page. In Project 2, I explored how sales, profits, and discounts vary across product categories, customer segments, and regions. This project extends that analysis by comparing models that predict profit per order line.\nEach row represents an order line, which can contain multiple units. An order can contain multiple lines, so rows are not unique orders or customers. Profit and sales are measured in US dollars, and negative profit represents a loss.\nMy research question is: How well can sales, quantity, discount, category, segment, and region predict profit per order line? This is a regression problem because profit is numeric. Sales and discount must already be known at prediction time. And I wanted to note that this model is not a forecast of future sales.\nI compared a regression tree with a random forest using the same predictors and re sampling folds. After tuning each model, I compared their test performance and refitted the selected model on the full data set for use in a prediction API."
   },
   {
-    "objectID": "ST558_FinalProject.html#quarto",
-    "href": "ST558_FinalProject.html#quarto",
+    "objectID": "ST558_FinalProject.html#response-and-predictors",
+    "href": "ST558_FinalProject.html#response-and-predictors",
     "title": "ST 558: Final Project",
-    "section": "",
-    "text": "Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see https://quarto.org."
+    "section": "Response and predictors",
+    "text": "Response and predictors\nHere are the variables I will be including in this exploration (predictors and response):\n\nProfit (response): Dollar profit or loss for an order line\nSales (predictor): Dollar size of the sale\nQuantity (predictor): Number of units in the order line\nDiscount (predictor): Discount proportion, such as 0.20 for 20%\nCategory (predictor): Broad product group\nSegment (predictor): Customer segment\nRegion (predictor): Geographic region\n\nI excluded identifiers and customer names because the goal is to learn relationships using general order characteristics. I also excluded profit_status, which is calculated from profit and would leak response information into the predictors. Negative profits and unusually large transactions remain in the data because they are relevant to the prediction task.\n\n# Select the response and six predictors; retain categorical columns as factors.\nmodel_data &lt;- superstore |&gt;\n  select(profit, sales, quantity, discount, category, segment, region) |&gt;\n  mutate(across(c(category, segment, region), as.factor))"
   },
   {
-    "objectID": "ST558_FinalProject.html#running-code",
-    "href": "ST558_FinalProject.html#running-code",
+    "objectID": "ST558_FinalProject.html#training-data-exploration",
+    "href": "ST558_FinalProject.html#training-data-exploration",
     "title": "ST 558: Final Project",
-    "section": "Running Code",
-    "text": "Running Code\nWhen you click the Render button a document will be generated that includes both content and the output of embedded code. You can embed code like this:\n\n1 + 1\n\n[1] 2\n\n\nYou can add options to executable code like this\n\n\n[1] 4\n\n\nThe echo: false option disables the printing of code (only output is displayed)."
+    "section": "Training-data exploration",
+    "text": "Training-data exploration\nThe following summary and plot adapt the analysis using only the training data.\n\ntrain_data |&gt;\n  group_by(category) |&gt;\n  summarise(\n    order_lines = n(),\n    mean_profit = mean(profit),\n    median_profit = median(profit),\n    sd_profit = sd(profit),\n    .groups = \"drop\"\n  ) |&gt;\n  knitr::kable(digits = 2, caption = \"Training-set profit per order line by category\")\n\n\nTraining-set profit per order line by category\n\n\ncategory\norder_lines\nmean_profit\nmedian_profit\nsd_profit\n\n\n\n\nFurniture\n1472\n7.71\n7.80\n142.84\n\n\nOffice Supplies\n4248\n22.91\n6.88\n173.07\n\n\nTechnology\n1274\n80.67\n24.70\n447.79\n\n\n\n\n\nThese results describe the training data.\n“Technology” has the highest mean ($80.67) and median ($24.70) profit per order line, but also the greatest variability (SD = $447.79). “Office Supplies” has the most order lines and a mean substantially above its median, suggesting some large profits raise the average. “Furniture” has the lowest mean profit ($7.71).\n\nggplot(train_data, aes(x = discount, y = profit, color = category)) +\n  geom_hline(yintercept = 0, linetype = \"dashed\", color = \"gray\") +\n  geom_point(alpha = 0.25, size = 1) +\n  scale_x_continuous(labels = scales::label_percent()) +\n  scale_y_continuous(labels = scales::label_dollar()) +\n  labs(title = \"Discount and profit in the training data\",\n       x = \"Discount\", y = \"Profit per order line (USD)\", color = \"Category\")\n\n\n\n\n\n\n\n\nThis plot helps identify variation and extreme profit values.\nHigher discounts generally coincide with lower profits and more losses, while the largest profits occur at low or zero discounts. “Technology” shows the most extreme profits and losses. This suggests a negative association between discount and profit in the training data, but does not establish causation."
   }
 ]
