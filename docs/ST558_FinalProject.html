@@ -2292,52 +2292,56 @@ $ profit        &lt;dbl&gt; 41.9136, 219.5820, 6.8714, -383.0310, 2.5164, 14.169
 <h1>Refit and save the winning model</h1>
 <p>I refitted the winning workflow on all available model data, using the tuning parameters already selected. This model is intended for the API.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb474"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb474-1"><a href="#cb474-1" aria-hidden="true" tabindex="-1"></a>winning_workflow <span class="ot">&lt;-</span> final_forest_workflow</span>
-<span id="cb474-2"><a href="#cb474-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb474-3"><a href="#cb474-3" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">126</span>)</span>
-<span id="cb474-4"><a href="#cb474-4" aria-hidden="true" tabindex="-1"></a>final_model <span class="ot">&lt;-</span> <span class="fu">fit</span>(winning_workflow, <span class="at">data =</span> model_data)</span>
-<span id="cb474-5"><a href="#cb474-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb474-6"><a href="#cb474-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the API defaults</span></span>
-<span id="cb474-7"><a href="#cb474-7" aria-hidden="true" tabindex="-1"></a>most_common <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
-<span id="cb474-8"><a href="#cb474-8" aria-hidden="true" tabindex="-1"></a>  counts <span class="ot">&lt;-</span> <span class="fu">table</span>(x)</span>
-<span id="cb474-9"><a href="#cb474-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(counts)[<span class="fu">which.max</span>(counts)]</span>
-<span id="cb474-10"><a href="#cb474-10" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb474-11"><a href="#cb474-11" aria-hidden="true" tabindex="-1"></a>api_defaults <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
-<span id="cb474-12"><a href="#cb474-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">sales =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>sales),</span>
-<span id="cb474-13"><a href="#cb474-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">quantity =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>quantity),</span>
-<span id="cb474-14"><a href="#cb474-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">discount =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>discount),</span>
-<span id="cb474-15"><a href="#cb474-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">category =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>category),</span>
-<span id="cb474-16"><a href="#cb474-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">segment =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>segment),</span>
-<span id="cb474-17"><a href="#cb474-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">region =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>region)</span>
-<span id="cb474-18"><a href="#cb474-18" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb474-19"><a href="#cb474-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb474-20"><a href="#cb474-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Save the complete fitted workflow so its preprocessing travels with the model.</span></span>
-<span id="cb474-21"><a href="#cb474-21" aria-hidden="true" tabindex="-1"></a><span class="co"># rpart and ranger workflows can be serialized with saveRDS/readRDS.</span></span>
-<span id="cb474-22"><a href="#cb474-22" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(<span class="st">"models"</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb474-23"><a href="#cb474-23" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(final_model, <span class="st">"models/superstore_profit_model.rds"</span>)</span>
-<span id="cb474-24"><a href="#cb474-24" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(</span>
-<span id="cb474-25"><a href="#cb474-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(</span>
-<span id="cb474-26"><a href="#cb474-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">model_name =</span> winner_name,</span>
-<span id="cb474-27"><a href="#cb474-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">response =</span> <span class="st">"profit"</span>,</span>
-<span id="cb474-28"><a href="#cb474-28" aria-hidden="true" tabindex="-1"></a>    <span class="at">predictors =</span> <span class="fu">setdiff</span>(<span class="fu">names</span>(model_data), <span class="st">"profit"</span>),</span>
-<span id="cb474-29"><a href="#cb474-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">defaults =</span> api_defaults,</span>
-<span id="cb474-30"><a href="#cb474-30" aria-hidden="true" tabindex="-1"></a>    <span class="at">categorical_levels =</span> <span class="fu">lapply</span>(model_data[<span class="fu">c</span>(<span class="st">"category"</span>, <span class="st">"segment"</span>, <span class="st">"region"</span>)], levels),</span>
-<span id="cb474-31"><a href="#cb474-31" aria-hidden="true" tabindex="-1"></a>    <span class="at">selected_parameters =</span> best_forest,</span>
-<span id="cb474-32"><a href="#cb474-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">test_metrics =</span> test_comparison,</span>
-<span id="cb474-33"><a href="#cb474-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">training_seed =</span> <span class="dv">126</span></span>
-<span id="cb474-34"><a href="#cb474-34" aria-hidden="true" tabindex="-1"></a>  ),</span>
-<span id="cb474-35"><a href="#cb474-35" aria-hidden="true" tabindex="-1"></a>  <span class="st">"models/superstore_model_metadata.rds"</span></span>
-<span id="cb474-36"><a href="#cb474-36" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb474-37"><a href="#cb474-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb474-38"><a href="#cb474-38" aria-hidden="true" tabindex="-1"></a><span class="co"># Check that a freshly loaded model reproduces predictions.</span></span>
-<span id="cb474-39"><a href="#cb474-39" aria-hidden="true" tabindex="-1"></a>loaded_model <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"models/superstore_profit_model.rds"</span>)</span>
-<span id="cb474-40"><a href="#cb474-40" aria-hidden="true" tabindex="-1"></a>example_inputs <span class="ot">&lt;-</span> model_data <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="sc">-</span>profit) <span class="sc">|&gt;</span> <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">3</span>)</span>
-<span id="cb474-41"><a href="#cb474-41" aria-hidden="true" tabindex="-1"></a>original_predictions <span class="ot">&lt;-</span> <span class="fu">predict</span>(final_model, <span class="at">new_data =</span> example_inputs)</span>
-<span id="cb474-42"><a href="#cb474-42" aria-hidden="true" tabindex="-1"></a>loaded_predictions <span class="ot">&lt;-</span> <span class="fu">predict</span>(loaded_model, <span class="at">new_data =</span> example_inputs)</span>
-<span id="cb474-43"><a href="#cb474-43" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(original_predictions<span class="sc">$</span>.pred, loaded_predictions<span class="sc">$</span>.pred)))</span>
-<span id="cb474-44"><a href="#cb474-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb474-45"><a href="#cb474-45" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_cols</span>(example_inputs, loaded_predictions) <span class="sc">|&gt;</span></span>
-<span id="cb474-46"><a href="#cb474-46" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">2</span>, <span class="at">caption =</span> <span class="st">"Prediction and saved-model loading check (not validation data)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb474"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb474-1"><a href="#cb474-1" aria-hidden="true" tabindex="-1"></a>winning_workflow <span class="ot">&lt;-</span> <span class="cf">if</span> (winner_name <span class="sc">==</span> <span class="st">"Regression tree"</span>) {</span>
+<span id="cb474-2"><a href="#cb474-2" aria-hidden="true" tabindex="-1"></a>  final_tree_workflow</span>
+<span id="cb474-3"><a href="#cb474-3" aria-hidden="true" tabindex="-1"></a>} <span class="cf">else</span> {</span>
+<span id="cb474-4"><a href="#cb474-4" aria-hidden="true" tabindex="-1"></a>  final_forest_workflow</span>
+<span id="cb474-5"><a href="#cb474-5" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb474-6"><a href="#cb474-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-7"><a href="#cb474-7" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">126</span>)</span>
+<span id="cb474-8"><a href="#cb474-8" aria-hidden="true" tabindex="-1"></a>final_model <span class="ot">&lt;-</span> <span class="fu">fit</span>(winning_workflow, <span class="at">data =</span> model_data)</span>
+<span id="cb474-9"><a href="#cb474-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-10"><a href="#cb474-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the API defaults</span></span>
+<span id="cb474-11"><a href="#cb474-11" aria-hidden="true" tabindex="-1"></a>most_common <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb474-12"><a href="#cb474-12" aria-hidden="true" tabindex="-1"></a>  counts <span class="ot">&lt;-</span> <span class="fu">table</span>(x)</span>
+<span id="cb474-13"><a href="#cb474-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">names</span>(counts)[<span class="fu">which.max</span>(counts)]</span>
+<span id="cb474-14"><a href="#cb474-14" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb474-15"><a href="#cb474-15" aria-hidden="true" tabindex="-1"></a>api_defaults <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb474-16"><a href="#cb474-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">sales =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>sales),</span>
+<span id="cb474-17"><a href="#cb474-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">quantity =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>quantity),</span>
+<span id="cb474-18"><a href="#cb474-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">discount =</span> <span class="fu">mean</span>(model_data<span class="sc">$</span>discount),</span>
+<span id="cb474-19"><a href="#cb474-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">category =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>category),</span>
+<span id="cb474-20"><a href="#cb474-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">segment =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>segment),</span>
+<span id="cb474-21"><a href="#cb474-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">region =</span> <span class="fu">most_common</span>(model_data<span class="sc">$</span>region)</span>
+<span id="cb474-22"><a href="#cb474-22" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb474-23"><a href="#cb474-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-24"><a href="#cb474-24" aria-hidden="true" tabindex="-1"></a><span class="co"># Save the complete fitted workflow so its preprocessing travels with the model.</span></span>
+<span id="cb474-25"><a href="#cb474-25" aria-hidden="true" tabindex="-1"></a><span class="co"># rpart and ranger workflows can be serialized with saveRDS/readRDS.</span></span>
+<span id="cb474-26"><a href="#cb474-26" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(<span class="st">"models"</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb474-27"><a href="#cb474-27" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(final_model, <span class="st">"models/superstore_profit_model.rds"</span>)</span>
+<span id="cb474-28"><a href="#cb474-28" aria-hidden="true" tabindex="-1"></a><span class="fu">saveRDS</span>(</span>
+<span id="cb474-29"><a href="#cb474-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(</span>
+<span id="cb474-30"><a href="#cb474-30" aria-hidden="true" tabindex="-1"></a>    <span class="at">model_name =</span> winner_name,</span>
+<span id="cb474-31"><a href="#cb474-31" aria-hidden="true" tabindex="-1"></a>    <span class="at">response =</span> <span class="st">"profit"</span>,</span>
+<span id="cb474-32"><a href="#cb474-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">predictors =</span> <span class="fu">setdiff</span>(<span class="fu">names</span>(model_data), <span class="st">"profit"</span>),</span>
+<span id="cb474-33"><a href="#cb474-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">defaults =</span> api_defaults,</span>
+<span id="cb474-34"><a href="#cb474-34" aria-hidden="true" tabindex="-1"></a>    <span class="at">categorical_levels =</span> <span class="fu">lapply</span>(model_data[<span class="fu">c</span>(<span class="st">"category"</span>, <span class="st">"segment"</span>, <span class="st">"region"</span>)], levels),</span>
+<span id="cb474-35"><a href="#cb474-35" aria-hidden="true" tabindex="-1"></a>    <span class="at">selected_parameters =</span> <span class="cf">if</span> (winner_name <span class="sc">==</span> <span class="st">"Regression tree"</span>) best_tree <span class="cf">else</span> best_forest,</span>
+<span id="cb474-36"><a href="#cb474-36" aria-hidden="true" tabindex="-1"></a>    <span class="at">test_metrics =</span> test_comparison,</span>
+<span id="cb474-37"><a href="#cb474-37" aria-hidden="true" tabindex="-1"></a>    <span class="at">training_seed =</span> <span class="dv">126</span></span>
+<span id="cb474-38"><a href="#cb474-38" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb474-39"><a href="#cb474-39" aria-hidden="true" tabindex="-1"></a>  <span class="st">"models/superstore_model_metadata.rds"</span></span>
+<span id="cb474-40"><a href="#cb474-40" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb474-41"><a href="#cb474-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-42"><a href="#cb474-42" aria-hidden="true" tabindex="-1"></a><span class="co"># Check that a freshly loaded model reproduces predictions.</span></span>
+<span id="cb474-43"><a href="#cb474-43" aria-hidden="true" tabindex="-1"></a>loaded_model <span class="ot">&lt;-</span> <span class="fu">readRDS</span>(<span class="st">"models/superstore_profit_model.rds"</span>)</span>
+<span id="cb474-44"><a href="#cb474-44" aria-hidden="true" tabindex="-1"></a>example_inputs <span class="ot">&lt;-</span> model_data <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="sc">-</span>profit) <span class="sc">|&gt;</span> <span class="fu">slice_head</span>(<span class="at">n =</span> <span class="dv">3</span>)</span>
+<span id="cb474-45"><a href="#cb474-45" aria-hidden="true" tabindex="-1"></a>original_predictions <span class="ot">&lt;-</span> <span class="fu">predict</span>(final_model, <span class="at">new_data =</span> example_inputs)</span>
+<span id="cb474-46"><a href="#cb474-46" aria-hidden="true" tabindex="-1"></a>loaded_predictions <span class="ot">&lt;-</span> <span class="fu">predict</span>(loaded_model, <span class="at">new_data =</span> example_inputs)</span>
+<span id="cb474-47"><a href="#cb474-47" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(original_predictions<span class="sc">$</span>.pred, loaded_predictions<span class="sc">$</span>.pred)))</span>
+<span id="cb474-48"><a href="#cb474-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb474-49"><a href="#cb474-49" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_cols</span>(example_inputs, loaded_predictions) <span class="sc">|&gt;</span></span>
+<span id="cb474-50"><a href="#cb474-50" aria-hidden="true" tabindex="-1"></a>  knitr<span class="sc">::</span><span class="fu">kable</span>(<span class="at">digits =</span> <span class="dv">2</span>, <span class="at">caption =</span> <span class="st">"Prediction and saved-model loading check (not validation data)"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <table class="caption-top table table-sm table-striped small">
 <caption>Prediction and saved-model loading check (not validation data)</caption>

@@ -363,7 +363,11 @@ Both models predict profits near zero reasonably well but struggle with extreme 
 I refitted the winning workflow on all available model data, using the tuning parameters already selected. This model is intended for the API.
 
 ```{r}
-winning_workflow <- final_forest_workflow
+winning_workflow <- if (winner_name == "Regression tree") {
+  final_tree_workflow
+} else {
+  final_forest_workflow
+}
 
 set.seed(126)
 final_model <- fit(winning_workflow, data = model_data)
@@ -393,7 +397,7 @@ saveRDS(
     predictors = setdiff(names(model_data), "profit"),
     defaults = api_defaults,
     categorical_levels = lapply(model_data[c("category", "segment", "region")], levels),
-    selected_parameters = best_forest,
+    selected_parameters = if (winner_name == "Regression tree") best_tree else best_forest,
     test_metrics = test_comparison,
     training_seed = 126
   ),
