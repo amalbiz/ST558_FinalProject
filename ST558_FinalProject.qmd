@@ -117,5 +117,48 @@ tibble(
 ) |>
   knitr::kable(digits = 1, caption = "Training and test sample sizes")
 ```
+
 Our training data contains 6994 order lines and our test data contains 3000 order lines.
 
+## Training-data exploration
+
+The following summary and plot adapt the analysis using only the training data.
+
+```{r}
+train_data |>
+  group_by(category) |>
+  summarise(
+    order_lines = n(),
+    mean_profit = mean(profit),
+    median_profit = median(profit),
+    sd_profit = sd(profit),
+    .groups = "drop"
+  ) |>
+  knitr::kable(digits = 2, caption = "Training-set profit per order line by category")
+```
+
+These results describe the training data.
+
+“Technology” has the highest mean (\$80.67) and median (\$24.70) profit per order line, but also the greatest variability (SD = \$447.79). “Office Supplies” has the most order lines and a mean substantially above its median, suggesting some large profits raise the average. “Furniture” has the lowest mean profit (\$7.71).
+
+```{r}
+ggplot(train_data, aes(x = discount, y = profit, color = category)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray") +
+  geom_point(alpha = 0.25, size = 1) +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_y_continuous(labels = scales::label_dollar()) +
+  labs(title = "Discount and profit in the training data",
+       x = "Discount", y = "Profit per order line (USD)", color = "Category")
+```
+
+This plot helps identify variation and extreme profit values.
+
+Higher discounts generally coincide with lower profits and more losses, while the largest profits occur at low or zero discounts. “Technology” shows the most extreme profits and losses. This suggests a negative association between discount and profit in the training data, but does not establish causation.
+
+# Evaluation metric
+
+My primary metric is **root mean squared error (RMSE)**:
+
+RMSE is measured in dollars, with lower values indicating better predictions. Squaring errors gives larger mistakes more influence, which is useful when large errors on highly profitable or loss-making lines matter. It also makes the score sensitive to extreme observations.
+
+I also report **mean absolute error (MAE)**, the average absolute prediction error in dollars. MAE provides additional context because it gives less weight to unusually large errors. RMSE is the selection criterion; MAE is a secondary descriptive metric. But one thing to note is that during ties between model performance metrics, we always go with the lowest RMSE.
