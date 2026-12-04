@@ -234,7 +234,7 @@ collect_metrics(tree_results) |>
        color = "Maximum depth")
 ```
 
-The selected tree, `pre0_mod03_post0`, has an extremely small complexity penalty and a maximum depth of `8`. It has the lowest mean validation RMSE among the configurations tested.
+The selected tree, `pre0_mod03_post0`, has a complexity penalty of `0.000` and a maximum depth of `8`. It has the lowest mean validation RMSE among the configurations tested.
 
 # Random forest
 
@@ -335,7 +335,7 @@ tibble(model = "Training-mean baseline", rmse = baseline_rmse, mae = baseline_ma
 
 The selected model is `Random forest`, with a test RMSE of `109.36` and an MAE of `24.23`. Its predictions differ from observed profit by `$24.23` on average in absolute terms. RMSE gives additional weight to large errors.
 
-The training-mean baseline has a test RMSE of `209.54`. The selected model's RMSE is `110.10` less the baseline's. This reference shows whether the additional modeling improves on predicting a constant mean.
+The training-mean baseline has a test RMSE of `209.54`. The selected model's RMSE is `110.18` less the baseline's. This reference shows whether the additional modeling improves on predicting a constant mean.
 
 ```{r}
 comparison_predictions <- bind_rows(
@@ -356,7 +356,7 @@ ggplot(comparison_predictions, aes(x = profit, y = .pred)) +
 
 Points on the dashed line are exact predictions. Points above the line overestimate profit, and points below it underestimate profit. 
 
-Both models predict profits near zero reasonably well but struggle with extreme profits and losses. The random forest produces smoother predictions, while the regression tree shows horizontal bands because observations in the same leaf receive identical predictions. Test RMSE and MAE are needed to determine which model performs better overall.
+Both models predict profits near zero reasonably well but struggle with extreme profits and losses. The random forest produces smoother predictions, while the regression tree shows horizontal bands because observations in the same leaf receive identical predictions. The test results favor the `Random forest` based on the primary selection metric, RMSE.
 
 # Refit and save the winning model
 

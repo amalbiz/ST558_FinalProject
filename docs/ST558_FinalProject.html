@@ -1455,7 +1455,7 @@ $ profit        &lt;dbl&gt; 41.9136, 219.5820, 6.8714, -383.0310, 2.5164, 14.169
 </div>
 </div>
 </div>
-<p>The selected tree, <code>pre0_mod03_post0</code>, has an extremely small complexity penalty and a maximum depth of <code>8</code>. It has the lowest mean validation RMSE among the configurations tested.</p>
+<p>The selected tree, <code>pre0_mod03_post0</code>, has a complexity penalty of <code>0.000</code> and a maximum depth of <code>8</code>. It has the lowest mean validation RMSE among the configurations tested.</p>
 </section>
 <section id="random-forest" class="level1">
 <h1>Random forest</h1>
@@ -2261,7 +2261,7 @@ $ profit        &lt;dbl&gt; 41.9136, 219.5820, 6.8714, -383.0310, 2.5164, 14.169
 </div>
 </div>
 <p>The selected model is <code>Random forest</code>, with a test RMSE of <code>109.36</code> and an MAE of <code>24.23</code>. Its predictions differ from observed profit by <code>$24.23</code> on average in absolute terms. RMSE gives additional weight to large errors.</p>
-<p>The training-mean baseline has a test RMSE of <code>209.54</code>. The selected model’s RMSE is <code>110.10</code> less the baseline’s. This reference shows whether the additional modeling improves on predicting a constant mean.</p>
+<p>The training-mean baseline has a test RMSE of <code>209.54</code>. The selected model’s RMSE is <code>110.18</code> less the baseline’s. This reference shows whether the additional modeling improves on predicting a constant mean.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb473"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb473-1"><a href="#cb473-1" aria-hidden="true" tabindex="-1"></a>comparison_predictions <span class="ot">&lt;-</span> <span class="fu">bind_rows</span>(</span>
 <span id="cb473-2"><a href="#cb473-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">collect_predictions</span>(tree_test_fit) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">model =</span> <span class="st">"Regression tree"</span>),</span>
@@ -2286,7 +2286,7 @@ $ profit        &lt;dbl&gt; 41.9136, 219.5820, 6.8714, -383.0310, 2.5164, 14.169
 </div>
 </div>
 <p>Points on the dashed line are exact predictions. Points above the line overestimate profit, and points below it underestimate profit.</p>
-<p>Both models predict profits near zero reasonably well but struggle with extreme profits and losses. The random forest produces smoother predictions, while the regression tree shows horizontal bands because observations in the same leaf receive identical predictions. Test RMSE and MAE are needed to determine which model performs better overall.</p>
+<p>Both models predict profits near zero reasonably well but struggle with extreme profits and losses. The random forest produces smoother predictions, while the regression tree shows horizontal bands because observations in the same leaf receive identical predictions. The test results favor the <code>Random forest</code> based on the primary selection metric, RMSE.</p>
 </section>
 <section id="refit-and-save-the-winning-model" class="level1">
 <h1>Refit and save the winning model</h1>
