@@ -1,3 +1,7 @@
 .Rproj.user
 *.tar
+<<<<<<< HEAD
 *.tar.gz
+=======
+*.tar.gz
+>>>>>>> 296133dd6f9e21206b9f85b4c853680cccafac61
