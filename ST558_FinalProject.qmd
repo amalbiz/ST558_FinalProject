@@ -335,5 +335,89 @@ tibble(model = "Training-mean baseline", rmse = baseline_rmse, mae = baseline_ma
 
 The selected model is `Random forest`, with a test RMSE of `109.36` and an MAE of `24.23`. Its predictions differ from observed profit by `$24.23` on average in absolute terms. RMSE gives additional weight to large errors.
 
-The training-mean baseline has a test RMSE of `209.54`. The selected model's RMSE is `110.10' less the baseline's. This reference shows whether the additional modeling improves on predicting a constant mean.
+The training-mean baseline has a test RMSE of `209.54`. The selected model's RMSE is `110.10` less the baseline's. This reference shows whether the additional modeling improves on predicting a constant mean.
 
+```{r}
+comparison_predictions <- bind_rows(
+  collect_predictions(tree_test_fit) |> mutate(model = "Regression tree"),
+  collect_predictions(forest_test_fit) |> mutate(model = "Random forest")
+)
+
+ggplot(comparison_predictions, aes(x = profit, y = .pred)) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "gray") +
+  geom_point(alpha = 0.3, color = "navyblue") +
+  facet_wrap(~ model) +
+  scale_x_continuous(labels = scales::label_dollar()) +
+  scale_y_continuous(labels = scales::label_dollar()) +
+  coord_equal() +
+  labs(title = "Observed and predicted profit on the test set",
+       x = "Observed profit (USD)", y = "Predicted profit (USD)")
+```
+
+Points on the dashed line are exact predictions. Points above the line overestimate profit, and points below it underestimate profit. 
+
+Both models predict profits near zero reasonably well but struggle with extreme profits and losses. The random forest produces smoother predictions, while the regression tree shows horizontal bands because observations in the same leaf receive identical predictions. Test RMSE and MAE are needed to determine which model performs better overall.
+
+# Refit and save the winning model
+
+I refitted the winning workflow on all available model data, using the tuning parameters already selected. This model is intended for the API.
+
+```{r}
+winning_workflow <- final_forest_workflow
+
+set.seed(126)
+final_model <- fit(winning_workflow, data = model_data)
+
+# Calculate the API defaults
+most_common <- function(x) {
+  counts <- table(x)
+  names(counts)[which.max(counts)]
+}
+api_defaults <- list(
+  sales = mean(model_data$sales),
+  quantity = mean(model_data$quantity),
+  discount = mean(model_data$discount),
+  category = most_common(model_data$category),
+  segment = most_common(model_data$segment),
+  region = most_common(model_data$region)
+)
+
+# Save the complete fitted workflow so its preprocessing travels with the model.
+# rpart and ranger workflows can be serialized with saveRDS/readRDS.
+dir.create("models", showWarnings = FALSE)
+saveRDS(final_model, "models/superstore_profit_model.rds")
+saveRDS(
+  list(
+    model_name = winner_name,
+    response = "profit",
+    predictors = setdiff(names(model_data), "profit"),
+    defaults = api_defaults,
+    categorical_levels = lapply(model_data[c("category", "segment", "region")], levels),
+    selected_parameters = best_forest,
+    test_metrics = test_comparison,
+    training_seed = 126
+  ),
+  "models/superstore_model_metadata.rds"
+)
+
+# Check that a freshly loaded model reproduces predictions.
+loaded_model <- readRDS("models/superstore_profit_model.rds")
+example_inputs <- model_data |> select(-profit) |> slice_head(n = 3)
+original_predictions <- predict(final_model, new_data = example_inputs)
+loaded_predictions <- predict(loaded_model, new_data = example_inputs)
+stopifnot(isTRUE(all.equal(original_predictions$.pred, loaded_predictions$.pred)))
+
+bind_cols(example_inputs, loaded_predictions) |>
+  knitr::kable(digits = 2, caption = "Prediction and saved-model loading check (not validation data)")
+
+knitr::kable(as_tibble(api_defaults), digits = 3,
+             caption = "Default predictor values for the future API")
+```
+
+The fitted workflow is saved as `models/superstore_profit_model.rds`. The companion metadata file stores the model name, predictor names, categorical levels, default inputs, tuning parameters, and test comparison. The API should load these files once at start up and pass correctly typed predictor rows to `predict()`. It should validate inputs and reject unrecognized category labels.
+
+# Conclusions and limitations
+
+Among the two tuned model families, `Random forest` is selected by test RMSE. Its MAE is `$24.23` per order line on this split.
+
+Some important limitations are that related customers, products, or orders can appear in both training and test sets, large transactions can strongly influence RMSE, and the six predictors might not tell the whole story. Tree-based models may also struggle with extreme values at times.
