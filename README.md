@@ -1,5 +1,4 @@
-# ST558_FinalProject
-# US Superstore Profit Prediction
+# ST558 Final Project - US Superstore Profit Prediction
 
 This project uses the US Superstore dataset to predict profit per order line. It includes a modeling report, a Plumber prediction API, and a saved Docker image for running the API.
 
@@ -94,21 +93,4 @@ docker stop superstore-container
 
 ## Modeling Report
 
-The Quarto report documents data preparation, exploratory analysis, model selection, and test performance. Its rendered version is available through the repository's GitHub Pages site.
-
-The report can also be reproduced with R, Quarto, and the required R packages installed:
-
-```r
-install.packages(
-  c("tidyverse", "readxl", "janitor", "tidymodels", "rpart", "ranger", "knitr"),
-  repos = "https://cloud.r-project.org/"
-)
-```
-
-From the repository's main folder, run in the Terminal:
-
-```bash
-quarto render ST558_FinalProject.qmd --to html
-```
-
-Rendering reruns model tuning and saves the final model files. The Excel dataset must be in the repository's main folder.
+The Quarto report documents data preparation, exploratory analysis, model selection, and test performance. Its rendered version is available through the repository's GitHub Pages site, which can also be reached through this link [https://amalbiz.github.io/ST558_FinalProject/](https://amalbiz.github.io/ST558_FinalProject/).
