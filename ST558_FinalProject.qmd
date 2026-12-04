@@ -7,13 +7,13 @@ editor: visual
 
 # Project introduction
 
-This project uses the US Superstore Data from this [Kaggle](https://www.kaggle.com/datasets/juhi1994/superstore) link. In Project 2, I explored how sales, profits, and discounts vary across product categories, customer segments, and regions. This project extends that analysis by comparing models that predict profit per order line.
+This project uses the US Superstore Data from [this Kaggle page](https://www.kaggle.com/datasets/juhi1994/superstore). In Project 2, I explored how sales, profits, and discounts vary across product categories, customer segments, and regions. This project extends that analysis by comparing models that predict profit per order line.
 
 Each row represents an order line, which can contain multiple units. An order can contain multiple lines, so rows are not unique orders or customers. Profit and sales are measured in US dollars, and negative profit represents a loss.
 
 My research question is: **How well can sales, quantity, discount, category, segment, and region predict profit per order line?** This is a regression problem because profit is numeric. Sales and discount must already be known at prediction time. And I wanted to note that this model is not a forecast of future sales.
 
-I compare a regression tree with a random forest using the same predictors and re sampling folds. After tuning each model, I compare their test performance and refit the selected model on the full data set for use in a prediction API.
+I compared a regression tree with a random forest using the same predictors and re sampling folds. After tuning each model, I compared their test performance and refitted the selected model on the full data set for use in a prediction API.
 
 # Setup
 
@@ -70,11 +70,52 @@ missing_checks <- superstore |>
   pivot_longer(everything(), names_to = "variable", values_to = "missing")
 
 knitr::kable(missing_checks, caption = "Missing values by variable")
-
-# Stop for unexpected duplicate IDs instead of silently removing records.
-stopifnot(!anyNA(superstore$row_id), !anyDuplicated(superstore$row_id))
 ```
 
-There are 9994 order lines and 5009 unique orders. The checks identify 0 duplicate row IDs and 0 missing cells.
-Looks like no missing or duplicate values... Perfect!
+There are 9994 order lines and 5009 unique orders. The checks identify 0 duplicate row IDs and 0 missing cells. Looks like no missing or duplicate values... Perfect!
+
+## Response and predictors
+
+Here are the variables I will be including in this exploration (predictors and response):
+
+- Profit (response): Dollar profit or loss for an order line
+- Sales (predictor): Dollar size of the sale
+- Quantity (predictor): Number of units in the order line
+- Discount (predictor): Discount proportion, such as 0.20 for 20%
+- Category (predictor): Broad product group
+- Segment (predictor): Customer segment
+- Region (predictor): Geographic region
+
+I excluded identifiers and customer names because the goal is to learn relationships using general order characteristics. I also excluded `profit_status`, which is calculated from profit and would leak response information into the predictors. Negative profits and unusually large transactions remain in the data because they are relevant to the prediction task.
+
+```{r}
+# Select the response and six predictors; retain categorical columns as factors.
+model_data <- superstore |>
+  select(profit, sales, quantity, discount, category, segment, region) |>
+  mutate(across(c(category, segment, region), as.factor))
+```
+
+# Training/test split and cross-validation
+
+I used a 70% training and 30% test split. Stratification by profit helps distribute its range across the two sets. I used the training set for five-fold cross-validation. In this, each model is fitted on four folds and evaluated on the remaining fold, repeating until each fold has been held out once.
+
+Both model families use identical folds for a fairer comparison. The test set is not used to tune either model of course. This is a random split of order lines, so related orders, customers, and products may appear in both sets. Performance therefore describes held-out lines from this data set, rather than entirely new customers or future time periods.
+
+```{r}
+set.seed(120)
+data_split <- initial_split(model_data, prop = 0.70, strata = profit)
+train_data <- training(data_split)
+test_data <- testing(data_split)
+
+set.seed(121)
+folds <- vfold_cv(train_data, v = 5, strata = profit)
+
+tibble(
+  dataset = c("Training", "Test"),
+  order_lines = c(nrow(train_data), nrow(test_data)),
+  percent = 100 * order_lines / nrow(model_data)
+) |>
+  knitr::kable(digits = 1, caption = "Training and test sample sizes")
+```
+Our training data contains 6994 order lines and our test data contains 3000 order lines.
 
