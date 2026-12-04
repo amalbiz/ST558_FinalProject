@@ -236,3 +236,104 @@ collect_metrics(tree_results) |>
 
 The selected tree, `pre0_mod03_post0`, has an extremely small complexity penalty and a maximum depth of `8`. It has the lowest mean validation RMSE among the configurations tested.
 
+# Random forest
+
+A random forest combines many regression trees. Each tree is trained on a bootstrap sample, obtained by sampling training observations with replacement. At each split, the algorithm considers a randomly selected subset of predictors instead of always considering all predictors. For regression, the forest averages the predictions from its trees.
+
+Averaging helps reduce the instability of a single tree. Random predictor selection makes the trees less similar, which can improve the benefit from averaging. Forests can capture nonlinear patterns and interactions, but they require more computation and are harder to explain than one tree. They can still make large errors and generally do not extrapolate beyond the range of training responses.
+
+The `mtry` parameter controls the number of predictors considered at each split. I tested every value from 1 through 6 because there are six predictors and no dummy-variable expansion. I also tuned `min_n` using values of 5, 10, and 20. The number of trees is fixed at 500. This produces 18 configurations evaluated using the same folds as the regression tree.
+
+```{r}
+forest_spec <- rand_forest(
+  mtry = tune(),
+  trees = 500,
+  min_n = tune()
+) |>
+  set_engine("ranger", num.threads = 1, seed = 123) |>
+  set_mode("regression")
+
+forest_workflow <- workflow() |>
+  add_recipe(profit_recipe) |>
+  add_model(forest_spec)
+
+forest_grid <- tidyr::crossing(
+  mtry = 1:6,
+  min_n = c(5L, 10L, 20L)
+)
+
+set.seed(123)
+forest_results <- tune_grid(
+  forest_workflow,
+  resamples = folds,
+  grid = forest_grid,
+  metrics = regression_metrics,
+  control = control_grid(verbose = TRUE)
+)
+
+show_best(forest_results, metric = "rmse", n = 5) |>
+  knitr::kable(digits = 3, caption = "Five best random forest configurations")
+
+best_forest <- select_best(forest_results, metric = "rmse")
+knitr::kable(best_forest, caption = "Selected forest tuning parameters")
+
+final_forest_workflow <- finalize_workflow(forest_workflow, best_forest)
+```
+
+So, our best forest is `pre0_mod10_post0` with a mtry of `4`, a min_n of `5`, a mean of `138.032`, and a standard error of `14.577`.
+
+```{r}
+collect_metrics(forest_results) |>
+  filter(.metric == "rmse") |>
+  ggplot(aes(x = mtry, y = mean, color = factor(min_n), group = factor(min_n))) +
+  geom_line() +
+  geom_point() +
+  scale_x_continuous(breaks = 1:6) +
+  labs(title = "Random forest cross-validation performance",
+       x = "Predictors considered at each split (mtry)",
+       y = "Mean cross-validation RMSE (USD)", color = "Minimum node size")
+```
+
+The best selected forest, `pre0_mod10_post0`, uses `4` predictors at each split and a minimum node size of `5`. It has the lowest mean cross-validation RMSE among the forest configurations tested.
+
+# Test-set comparison and final model selection
+
+Now that tuning is complete, `last_fit()` fits each selected workflow on the entire training set and evaluates it on the same test set. Here, we can choose the overall winner by test RMSE. Because the test scores determine the winner, they are model-selection results, not a separate unbiased final evaluation of the selected model.
+
+```{r}
+set.seed(124)
+tree_test_fit <- last_fit(final_tree_workflow, split = data_split,
+                          metrics = regression_metrics)
+set.seed(125)
+forest_test_fit <- last_fit(final_forest_workflow, split = data_split,
+                            metrics = regression_metrics)
+
+test_comparison <- bind_rows(
+  collect_metrics(tree_test_fit) |> mutate(model = "Regression tree"),
+  collect_metrics(forest_test_fit) |> mutate(model = "Random forest")
+) |>
+  select(model, .metric, .estimate) |>
+  pivot_wider(names_from = .metric, values_from = .estimate) |>
+  mutate(tie_priority = if_else(model == "Regression tree", 1L, 2L)) |>
+  arrange(rmse, tie_priority) |>
+  select(-tie_priority)
+
+stopifnot(all(is.finite(test_comparison$rmse)))
+knitr::kable(test_comparison, digits = 2,
+             caption = "Selected models evaluated on the held-out test set")
+
+winner_name <- test_comparison$model[1]
+winner_rmse <- test_comparison$rmse[1]
+winner_mae <- test_comparison$mae[1]
+
+# A simple reference model always predicts the training-set mean profit.
+baseline_rmse <- rmse_vec(test_data$profit, rep(mean(train_data$profit), nrow(test_data)))
+baseline_mae <- mae_vec(test_data$profit, rep(mean(train_data$profit), nrow(test_data)))
+tibble(model = "Training-mean baseline", rmse = baseline_rmse, mae = baseline_mae) |>
+  knitr::kable(digits = 2, caption = "Baseline test performance for context")
+```
+
+The selected model is `Random forest`, with a test RMSE of `109.36` and an MAE of `24.23`. Its predictions differ from observed profit by `$24.23` on average in absolute terms. RMSE gives additional weight to large errors.
+
+The training-mean baseline has a test RMSE of `209.54`. The selected model's RMSE is `110.10' less the baseline's. This reference shows whether the additional modeling improves on predicting a constant mean.
+
