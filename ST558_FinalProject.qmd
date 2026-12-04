@@ -5,23 +5,76 @@ format: html
 editor: visual
 ---
 
-## Quarto
+# Project introduction
 
-Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+This project uses the US Superstore Data from this [Kaggle](https://www.kaggle.com/datasets/juhi1994/superstore) link. In Project 2, I explored how sales, profits, and discounts vary across product categories, customer segments, and regions. This project extends that analysis by comparing models that predict profit per order line.
 
-## Running Code
+Each row represents an order line, which can contain multiple units. An order can contain multiple lines, so rows are not unique orders or customers. Profit and sales are measured in US dollars, and negative profit represents a loss.
 
-When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
+My research question is: **How well can sales, quantity, discount, category, segment, and region predict profit per order line?** This is a regression problem because profit is numeric. Sales and discount must already be known at prediction time. And I wanted to note that this model is not a forecast of future sales.
+
+I compare a regression tree with a random forest using the same predictors and re sampling folds. After tuning each model, I compare their test performance and refit the selected model on the full data set for use in a prediction API.
+
+# Setup
+
+These are the packages I will need.
 
 ```{r}
-1 + 1
+library(tidyverse)
+library(readxl)
+library(janitor)
+library(tidymodels)
+library(rpart)
+library(ranger)
+
+tidymodels_prefer()
+theme_set(theme_minimal(base_size = 12))
 ```
 
-You can add options to executable code like this
+# Import and preprocessing
+
+The import and cleaning steps below are reused from Project 2. Column names are standardized, dates are converted to Date objects, and postal codes are stored as five-character strings. Dates and postal codes are retained in the cleaned dataset but are not predictors in this analysis.
+
+Reading data set and doing some pre-processing...
 
 ```{r}
-#| echo: false
-2 * 2
+data_path <- "US Superstore data.xls"
+superstore <- read_excel(data_path, sheet = "Orders") |>
+  clean_names() |>
+  mutate(
+    order_date = as.Date(order_date),
+    ship_date = as.Date(ship_date),
+    postal_code = stringr::str_pad(as.character(postal_code), 5, pad = "0")
+  )
+
+# Here, I can see the structure of the data set.
+glimpse(superstore)
 ```
 
-The `echo: false` option disables the printing of code (only output is displayed).
+Next, I'm going to create a summary of the data set and check for duplicate or missing values...
+
+```{r}
+data_checks <- superstore |>
+  summarise(
+    order_lines = n(),
+    unique_orders = n_distinct(order_id),
+    first_order = min(order_date),
+    last_order = max(order_date),
+    duplicate_row_ids = n() - n_distinct(row_id)
+  )
+
+knitr::kable(data_checks, caption = "Dataset size and date coverage")
+
+missing_checks <- superstore |>
+  summarise(across(everything(), ~ sum(is.na(.x)))) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "missing")
+
+knitr::kable(missing_checks, caption = "Missing values by variable")
+
+# Stop for unexpected duplicate IDs instead of silently removing records.
+stopifnot(!anyNA(superstore$row_id), !anyDuplicated(superstore$row_id))
+```
+
+There are 9994 order lines and 5009 unique orders. The checks identify 0 duplicate row IDs and 0 missing cells.
+Looks like no missing or duplicate values... Perfect!
+
